@@ -28,7 +28,7 @@ int main(void) {
         .timesteps_in_a_day = 2,
         .transmission_probability = 100,
         .recovery_probability = 100,
-        .initial_relation_probability = 300,
+        .initial_relation_probability = 200,
         .relation_gain_probability = 0,
         .relation_loss_probability = 0,
         .min_relations = 1,

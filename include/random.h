@@ -2,7 +2,7 @@
 // Created by Benja on 18-11-2026.
 //
 #ifndef RANDOM_MAX
-#define RANDOM_MAX 0x7ff
+#define RANDOM_MAX 32768
 #endif
 
 
