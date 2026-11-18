@@ -4,68 +4,97 @@
 
 #ifndef P1_PROJECT_MODEL_H
 #define P1_PROJECT_MODEL_H
-
-
+#include "random.h"
+#define RANDOM_FACTOR 1000
 
 typedef enum {
-    Susceptible,
-    Infected,
-    Recovered
+    Susceptible = 0,
+    Infected = 1,
+    Recovered = 2
 } compartment_e;
 
+extern const char* compartment_names[];
+
 typedef struct {
-    int id;
+    unsigned int id;
     compartment_e compartment;
     int infected_timestep;
 } node_t;
 
 typedef struct {
-    int id;
     node_t* node_a;
     node_t* node_b;
-    int start_timestep;
+
+    unsigned int id;
+    unsigned int start_timestep;
     int successful_transmission;
 } relation_t;
 
 typedef struct {
-    int susceptible_count;
-    int infected_count;
-    int recovered_count;
-    int relation_attempts;
-    int relation_successes;
-    int transmission_attempts;
-    int transmission_successes;
-    int total_elapsed_infected_time;
+    unsigned int susceptible_count;
+    unsigned int infected_count;
+    unsigned int recovered_count;
+    unsigned int relation_attempts;
+    unsigned int relation_successes;
+    unsigned int transmission_attempts;
+    unsigned int transmission_successes;
+    unsigned int total_elapsed_infected_time;
 } model_stats_t;
 
 typedef struct {
-    int transmission_probability;
-    int recovery_probability;
+    unsigned int population_count;
 
-    int relation_gain_probability;
-    int relation_loss_probability;
-    int min_relations;
-    int max_relations;
+    unsigned int start_simulation_seed;
 
-    int simulation_seed;
+    unsigned int timesteps_in_a_day;
 
-    int timesteps_in_a_day;
-    int current_timestep;
+    unsigned int transmission_probability;
+    unsigned int recovery_probability;
 
-    int population_count;
-    node_t* node_array;
-    int relation_count;
+    unsigned int initial_relation_probability;
+    unsigned int relation_gain_probability;
+    unsigned int relation_loss_probability;
+    unsigned int min_relations;
+    unsigned int max_relations;
+
+    unsigned int patient_zero_count;
+} model_config_t;
+
+typedef struct {
+    model_config_t config;
+    model_stats_t model_stats;
     relation_t* relation_array;
-    int patient_zero_count;
+    node_t* node_array;
     node_t* patient_zero;
 
-    model_stats_t model_stats;
+
+    unsigned int current_simulation_seed;
+    unsigned int total_random_uses;
+
+    unsigned int current_timestep;
+
+    unsigned int node_count;
+    unsigned int relation_count;
+    unsigned int all_relation_count;
+
 } model_parameters_t;
 
-int CalculateTransmissionProbability(model_parameters_t parameters, relation_t* relation, int base_probability);
-int CalculateRecoveryProbability(model_parameters_t parameters, node_t* node, int base_probability);
-int AttemptRelation(model_parameters_t parameters, node_t* node_a, node_t* node_b);
+model_parameters_t GenerateParameters(model_config_t config);
+node_t CreateNode(model_parameters_t* parameters, unsigned int id);
+relation_t CreateRelation(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b);
+unsigned int AddRelation(model_parameters_t* parameters, relation_t relation);
 
-void TimeTick(model_parameters_t parameters);
+int RelationsCount(model_parameters_t* parameters, node_t* node);
+int RandomInt(model_parameters_t* parameters);
+
+int CalculateTransmissionProbability(model_parameters_t* parameters, relation_t* relation, unsigned int base_probability);
+int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node, unsigned int base_probability);
+int AttemptRelation(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
+
+void RelationTick(model_parameters_t* parameters, relation_t* relation);
+void NodeTick(model_parameters_t* parameters, node_t* node);
+
+void InitializeModel(model_parameters_t* parameters);
+void TimeTick(model_parameters_t* parameters);
 
 #endif //P1_PROJECT_MODEL_H

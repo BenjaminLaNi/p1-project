@@ -1,0 +1,11 @@
+//
+// Created by Benja on 18-11-2026.
+//
+#ifndef RANDOM_MAX
+#define RANDOM_MAX 0x7ff
+#endif
+
+
+void set_random_seed(unsigned long seed);
+unsigned long get_random_seed(void);
+unsigned long generate_random(void);
