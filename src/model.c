@@ -7,8 +7,6 @@
 
 #include <time.h>
 
-#include "random.h"
-
 const char* compartment_names[] = {
     "Susceptible",
     "Infected",
@@ -58,7 +56,7 @@ relation_t CreateRelation(model_parameters_t* parameters, unsigned int id, node_
     return relation;
 }
 
-unsigned int AddRelation(model_parameters_t* parameters, relation_t relation) {
+int AddRelation(model_parameters_t* parameters, relation_t relation) {
     relation_t* new_buffer = realloc(parameters->relation_array, sizeof(relation)*(parameters->relation_count + 1));
     if (new_buffer == NULL)
         return -1;
