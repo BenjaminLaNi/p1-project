@@ -7,6 +7,8 @@
 
 #include <time.h>
 
+#include "helper.h"
+
 const char* compartment_names[] = {
     "Susceptible",
     "Infected",
