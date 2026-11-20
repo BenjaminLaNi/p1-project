@@ -5,6 +5,7 @@
 #define RANDOM_MAX 32768
 #endif
 
+// https://stackoverflow.com/a/10198842
 
 void set_random_seed(unsigned long seed);
 unsigned long get_random_seed(void);
