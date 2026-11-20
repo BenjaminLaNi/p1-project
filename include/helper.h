@@ -1,0 +1,11 @@
+//
+// Created by Benja on 20-11-2026.
+//
+
+#ifndef P1_PROJECT_HELPER_H
+#define P1_PROJECT_HELPER_H
+#include <stddef.h>
+
+int realloc_array(void* array, size_t size);
+
+#endif //P1_PROJECT_HELPER_H

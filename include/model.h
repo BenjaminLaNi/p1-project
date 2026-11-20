@@ -82,7 +82,6 @@ typedef struct {
 
 } model_parameters_t;
 
-int ReallocArray(void* array, size_t size);
 
 model_parameters_t GenerateParameters(model_config_t config);
 node_t CreateNode(model_parameters_t* parameters, unsigned int id);

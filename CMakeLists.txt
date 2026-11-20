@@ -10,4 +10,6 @@ add_executable(p1_project
         include/random.h
         src/main.c
         src/model.c
-        src/random.c)
+        src/random.c
+        include/helper.h
+        src/helper.c)

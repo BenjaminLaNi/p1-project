@@ -13,15 +13,6 @@ const char* compartment_names[] = {
     "Recovered"
 };
 
-int ReallocArray(void* array, size_t size) {
-    void** ptr = array;
-    void* new_buffer = realloc(*ptr, size);
-    if (size != 0 && new_buffer == NULL)
-        return 0;
-    *ptr = new_buffer;
-    return 1;
-}
-
 model_parameters_t GenerateParameters(model_config_t config) {
     model_parameters_t parameters;
     model_stats_t stats;
@@ -68,14 +59,14 @@ relation_t CreateRelation(model_parameters_t* parameters, unsigned int id, node_
 }
 
 int AddRelation(model_parameters_t* parameters, relation_t relation) {
-    if (!ReallocArray(&parameters->relation_array, sizeof(relation)*(parameters->relation_count + 1))) {
+    if (!realloc_array(&parameters->relation_array, sizeof(relation)*(parameters->relation_count + 1))) {
         // Error handle here pls
     }
     int index = parameters->relation_count++;
-    if (!ReallocArray(&relation.node_a->relations, sizeof(relation_t*) * (relation.node_a->relation_count + 1))) {
+    if (!realloc_array(&relation.node_a->relations, sizeof(relation_t*) * (relation.node_a->relation_count + 1))) {
         // Error handling
     }
-    if (!ReallocArray(&relation.node_b->relations, sizeof(relation_t*) * (relation.node_b->relation_count + 1))) {
+    if (!realloc_array(&relation.node_b->relations, sizeof(relation_t*) * (relation.node_b->relation_count + 1))) {
         // Error handling
     }
     relation.node_a->relations[relation.node_a->relation_count++] = parameters->relation_array + index;
