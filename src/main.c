@@ -5,7 +5,7 @@ void PrintNodes(model_parameters_t* parameters) {
     printf("Nodes (%u):\n", parameters->node_count);
     for (int i = 0; i < parameters->node_count; i++) {
         node_t node = parameters->node_array[i];
-        printf("%u: %s\n", node.id, compartment_names[node.compartment]);
+        printf("%u: %s (%d Relations)\n", node.id, compartment_names[node.compartment], node.relation_count);
     }
     printf("\n");
 }
@@ -24,7 +24,7 @@ void PrintRelations(model_parameters_t* parameters) {
 int main(void) {
     model_config_t config = {
         .population_count = 20,
-        .start_simulation_seed = 0,
+        .start_simulation_seed = 0  ,
         .timesteps_in_a_day = 2,
         .transmission_probability = 100,
         .recovery_probability = 100,
