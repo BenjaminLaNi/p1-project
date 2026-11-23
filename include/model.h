@@ -87,12 +87,14 @@ model_parameters_t GenerateParameters(model_config_t config);
 node_t CreateNode(model_parameters_t* parameters, unsigned int id);
 relation_t CreateRelation(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b);
 int AddRelation(model_parameters_t* parameters, relation_t relation);
+int RemoveRelation(model_parameters_t* parameters, relation_t* relation);
+int RemoveReferenceRelation(node_t* node, relation_t* relation);
 
 int RelationsCount(model_parameters_t* parameters, node_t* node);
 int RandomInt(model_parameters_t* parameters);
 
-int CalculateTransmissionProbability(model_parameters_t* parameters, relation_t* relation, unsigned int base_probability);
-int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node, unsigned int base_probability);
+int CalculateTransmissionProbability(model_parameters_t* parameters, relation_t* relation);
+int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);
 int AttemptRelation(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 
 void RelationTick(model_parameters_t* parameters, relation_t* relation);

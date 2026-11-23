@@ -7,5 +7,6 @@
 #include <stddef.h>
 
 int realloc_array(void* array, size_t size);
+int array_remove_from(void* array, int index, int* count);
 
 #endif //P1_PROJECT_HELPER_H

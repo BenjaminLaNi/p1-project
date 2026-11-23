@@ -22,6 +22,7 @@ void PrintRelations(model_parameters_t* parameters) {
 }
 
 int main(void) {
+    fflush(stdout);
     model_config_t config = {
         .population_count = 20,
         .start_simulation_seed = 0  ,
@@ -37,6 +38,13 @@ int main(void) {
     };
     model_parameters_t parameters = GenerateParameters(config);
     InitializeModel(&parameters);
+    PrintNodes(&parameters);
+    PrintRelations(&parameters);
+    int removeIndex = 0;
+    scanf(" %d", &removeIndex);
+    if (removeIndex >= 0 && removeIndex < parameters.relation_count) {
+        RemoveRelation(&parameters, parameters.relation_array + removeIndex);
+    }
     PrintNodes(&parameters);
     PrintRelations(&parameters);
     return 0;
