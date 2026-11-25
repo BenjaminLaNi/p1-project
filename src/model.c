@@ -61,53 +61,78 @@ relation_t CreateRelation(model_parameters_t* parameters, unsigned int id, node_
     return relation;
 }
 
+static void RetargetRelationIndex(node_t* node, int from_index, int to_index) {
+    if (!node || !node->relations) return;
+    for (int i = 0; i < node->relation_count; i++) {
+        if (node->relations[i] == from_index) {
+            node->relations[i] = to_index;
+        }
+    }
+}
+
 int AddRelation(model_parameters_t* parameters, relation_t relation) {
-    if (!realloc_array(&parameters->relation_array, sizeof(relation)*(parameters->relation_count + 1))) {
-        // Error handle here pls
+    if (!realloc_array(&parameters->relation_array, sizeof(relation_t) * (parameters->relation_count + 1))) {
+        return -1;
     }
-    int index = parameters->relation_count++;
-    if (!realloc_array(&relation.node_a->relations, sizeof(relation_t*) * (relation.node_a->relation_count + 1))) {
-        // Error handling
+    int index = (int)parameters->relation_count++;
+    if (!realloc_array(&relation.node_a->relations, sizeof(int) * (relation.node_a->relation_count + 1))) {
+        return -1;
     }
-    if (!realloc_array(&relation.node_b->relations, sizeof(relation_t*) * (relation.node_b->relation_count + 1))) {
-        // Error handling
+    if (!realloc_array(&relation.node_b->relations, sizeof(int) * (relation.node_b->relation_count + 1))) {
+        return -1;
     }
-    relation.node_a->relations[relation.node_a->relation_count++] = parameters->relation_array + index;
-    relation.node_b->relations[relation.node_b->relation_count++] = parameters->relation_array + index;
+    relation.node_a->relations[relation.node_a->relation_count++] = index;
+    relation.node_b->relations[relation.node_b->relation_count++] = index;
     relation.start_timestep = parameters->current_timestep;
     parameters->relation_array[index] = relation;
     parameters->all_relation_count++;
-    return relation.id;
+    return (int)relation.id;
 }
 
 int RemoveRelation(model_parameters_t* parameters, relation_t* relation) {
-    // FIX ME
-    if (parameters->relation_count <= 1) {
+    if (!parameters || !relation || parameters->relation_count == 0) {
+        return -1;
+    }
+
+    int index = (int)(relation - parameters->relation_array);
+    if (index < 0 || index >= (int)parameters->relation_count) {
+        return -1;
+    }
+
+    node_t* node_a = parameters->relation_array[index].node_a;
+    node_t* node_b = parameters->relation_array[index].node_b;
+    RemoveReferenceRelation(node_a, index);
+    RemoveReferenceRelation(node_b, index);
+
+    int last = (int)parameters->relation_count - 1;
+    if (index != last) {
+        parameters->relation_array[index] = parameters->relation_array[last];
+        node_t* moved_a = parameters->relation_array[index].node_a;
+        node_t* moved_b = parameters->relation_array[index].node_b;
+        RetargetRelationIndex(moved_a, last, index);
+        if (moved_b != moved_a) {
+            RetargetRelationIndex(moved_b, last, index);
+        }
+    }
+
+    parameters->relation_count--;
+    if (parameters->relation_count == 0) {
         free(parameters->relation_array);
+        parameters->relation_array = NULL;
         return 0;
     }
 
-    RemoveReferenceRelation(relation->node_a, relation);
-    RemoveReferenceRelation(relation->node_b, relation);
-
-    int index = relation - parameters->relation_array;
-    if (index < parameters->relation_count - 1)
-    {
-        memmove(parameters->relation_array + index, parameters->relation_array + index + 1, (parameters->relation_count - index - 1)*sizeof(relation_t));
-    }
-    if (!realloc_array(&parameters->relation_array, (--parameters->relation_count)*sizeof(relation_t*))) {
-        // Error handling
-        return -1;
-    }
-    return parameters->relation_count;
+    realloc_array(&parameters->relation_array, parameters->relation_count * sizeof(relation_t));
+    return (int)parameters->relation_count;
 }
 
-int RemoveReferenceRelation(node_t* node, relation_t* relation)
-{
+int RemoveReferenceRelation(node_t* node, int relation_index) {
+    if (!node || !node->relations) return 1;
+
     int index = -1;
     for (int i = 0; i < node->relation_count; i++)
     {
-        if (node->relations[i] == relation)
+        if (node->relations[i] == relation_index)
         {
             index = i;
             break;
@@ -116,9 +141,15 @@ int RemoveReferenceRelation(node_t* node, relation_t* relation)
     if (index == -1) return 1;
     if (index < node->relation_count - 1)
     {
-        memmove(node->relations + index, node->relations + index + 1, (node->relation_count - index - 1)*sizeof(relation_t*));
+        memmove(node->relations + index, node->relations + index + 1, (node->relation_count - index - 1) * sizeof(int));
     }
-    if (!realloc_array(&node->relations, (--node->relation_count)*sizeof(relation_t*)))
+    node->relation_count--;
+    if (node->relation_count == 0) {
+        free(node->relations);
+        node->relations = NULL;
+        return 1;
+    }
+    if (!realloc_array(&node->relations, node->relation_count * sizeof(int)))
     {
         return 0;
     }
@@ -161,10 +192,71 @@ int AttemptRelation(model_parameters_t* parameters, node_t* node_a, node_t* node
 }
 
 void RelationTick(model_parameters_t* parameters, relation_t* relation) {
-
+    // If one of the nodes are infected and one of them are susceptible the sum of their compartments would be 1. If not, return.
+    if (relation->node_a->compartment + relation->node_b->compartment != 1)
+    {
+        return;
+    }
+    node_t* susceptible_node;
+    node_t* infected_node;
+    if (relation->node_a->compartment == Infected)
+    {
+        infected_node = relation->node_a;
+        susceptible_node = relation->node_b;
+    }
+    else
+    {
+        infected_node = relation->node_b;
+        susceptible_node = relation->node_a;
+    }
+    int rng = RandomInt(parameters);
+    if (rng < CalculateTransmissionProbability(parameters, relation))
+    {
+        if (!ChangeNodeCompartment(parameters, susceptible_node, Infected))
+        {
+            // Error Handle
+        }
+    }
 }
 
 void NodeTick(model_parameters_t* parameters, node_t* node) {
+     if (node->compartment != Infected)
+     {
+         return;
+     }
+    int rng = RandomInt(parameters);
+    if (rng < CalculateRecoveryProbability(parameters, node))
+    {
+        if (!ChangeNodeCompartment(parameters, node, Recovered))
+        {
+            // Error Handle
+        }
+    }
+}
+
+int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartment_e new_compartment)
+{
+    if (node->compartment + 1 != new_compartment) // Don't forget this, in case this we change our approach and you can change compartments in other ways.
+    {
+        // Error handle?
+        return 0;
+    }
+    parameters->node_changes_array[node->id].compartment = new_compartment;
+    if (new_compartment == Infected)
+    {
+        parameters->node_changes_array[node->id].infected_timestep = (int)parameters->current_timestep;
+    }
+    return 1;
+}
+
+void ApplyNodeChanges(model_parameters_t* parameters)
+{
+    for (int i = 0; i < parameters->node_count; i++)
+    {
+        parameters->node_changes_array[i].relations = parameters->node_array[i].relations;
+        parameters->node_changes_array[i].relation_count = parameters->node_array[i].relation_count;
+        parameters->node_array[i] = parameters->node_changes_array[i];
+    }
 }
 
 void InitializeModel(model_parameters_t* parameters) {
@@ -172,28 +264,43 @@ void InitializeModel(model_parameters_t* parameters) {
         parameters->config.start_simulation_seed = time(NULL);
     }
     set_random_seed(parameters->config.start_simulation_seed);
+
     parameters->node_array = malloc(sizeof(node_t)*parameters->config.population_count);
     for (int i = 0; i < parameters->config.population_count; i++) {
         parameters->node_array[i] = CreateNode(parameters, parameters->node_count++);
     }
-    // Create Relations Here
-    for (int node_id = 0; node_id < parameters->node_count; node_id++) {
+    parameters->node_changes_array = malloc(sizeof(node_t)*parameters->node_count);
+    memcpy(parameters->node_changes_array, parameters->node_array, sizeof(node_t)*parameters->node_count);
+
+    for (int node_id = 0; node_id < (int)parameters->node_count; node_id++) {
         node_t* node = &parameters->node_array[node_id];
-        int relation_count = RelationsCount(parameters, node);
-        if (relation_count >= parameters->config.max_relations)
+        if (node->relation_count >= (int)parameters->config.max_relations)
             continue;
-        for (int other_id = 0; other_id < parameters->node_count && relation_count < parameters->config.max_relations; other_id++) {
+
+        for (int other_id = node_id + 1; other_id < (int)parameters->node_count; other_id++) {
+            if (node->relation_count >= (int)parameters->config.max_relations)
+                break;
+
             node_t* other = &parameters->node_array[other_id];
-            if (other_id == node_id || RelationsCount(parameters, other) >= parameters->config.max_relations)
+            if (other->relation_count >= (int)parameters->config.max_relations)
                 continue;
-            int rng = RandomInt(parameters);
-            if (rng < parameters->config.initial_relation_probability) {
+
+            if (RandomInt(parameters) < (int)parameters->config.initial_relation_probability) {
                 AddRelation(parameters, CreateRelation(parameters, parameters->all_relation_count, node, other));
-                relation_count++;
             }
         }
     }
 }
 
 void TimeTick(model_parameters_t* parameters) {
+    for (int i = 0; i < parameters->relation_count; i++)
+    {
+        RelationTick(parameters, &parameters->relation_array[i]);
+    }
+    for (int i = 0; i < parameters->node_count; i++)
+    {
+        NodeTick(parameters, &parameters->node_array[i]);
+    }
+    ApplyNodeChanges(parameters);
+    parameters->current_timestep++;
 }

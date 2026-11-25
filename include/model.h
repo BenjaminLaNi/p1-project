@@ -21,7 +21,7 @@ typedef struct {
     compartment_e compartment;
     int infected_timestep;
     int relation_count;
-    void** relations;
+    int* relations; // indices into model_parameters_t.relation_array
 } node_t;
 
 typedef struct {
@@ -68,6 +68,7 @@ typedef struct {
     model_stats_t model_stats;
     relation_t* relation_array;
     node_t* node_array;
+    node_t* node_changes_array;
     node_t* patient_zero;
 
 
@@ -88,9 +89,12 @@ node_t CreateNode(model_parameters_t* parameters, unsigned int id);
 relation_t CreateRelation(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b);
 int AddRelation(model_parameters_t* parameters, relation_t relation);
 int RemoveRelation(model_parameters_t* parameters, relation_t* relation);
-int RemoveReferenceRelation(node_t* node, relation_t* relation);
-
+int RemoveReferenceRelation(node_t* node, int relation_index);
+/**
+** @deprecated Use node->relation_count instead
+*/
 int RelationsCount(model_parameters_t* parameters, node_t* node);
+
 int RandomInt(model_parameters_t* parameters);
 
 int CalculateTransmissionProbability(model_parameters_t* parameters, relation_t* relation);
@@ -99,6 +103,8 @@ int AttemptRelation(model_parameters_t* parameters, node_t* node_a, node_t* node
 
 void RelationTick(model_parameters_t* parameters, relation_t* relation);
 void NodeTick(model_parameters_t* parameters, node_t* node);
+int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartment_e new_compartment);
+void ApplyNodeChanges(model_parameters_t* parameters);
 
 void InitializeModel(model_parameters_t* parameters);
 void TimeTick(model_parameters_t* parameters);
