@@ -20,8 +20,8 @@ typedef struct {
     unsigned int id;
     compartment_e compartment;
     int infected_timestep;
-    int relation_count;
-    int* relations; // indices into model_parameters_t.relation_array
+    int edge_count;
+    int* edges; // indices into model_parameters_t.edge_array
 } node_t;
 
 typedef struct {
@@ -31,14 +31,14 @@ typedef struct {
     unsigned int id;
     unsigned int start_timestep;
     int successful_transmission;
-} relation_t;
+} edge_t;
 
 typedef struct {
     unsigned int susceptible_count;
     unsigned int infected_count;
     unsigned int recovered_count;
-    unsigned int relation_attempts;
-    unsigned int relation_successes;
+    unsigned int edge_attempts;
+    unsigned int edge_successes;
     unsigned int transmission_attempts;
     unsigned int transmission_successes;
     unsigned int total_elapsed_infected_time;
@@ -54,11 +54,11 @@ typedef struct {
     unsigned int transmission_probability;
     unsigned int recovery_probability;
 
-    unsigned int initial_relation_probability;
-    unsigned int relation_gain_probability;
-    unsigned int relation_loss_probability;
-    unsigned int min_relations;
-    unsigned int max_relations;
+    unsigned int initial_edge_probability;
+    unsigned int edge_gain_probability;
+    unsigned int edge_loss_probability;
+    unsigned int min_edges;
+    unsigned int max_edges;
 
     unsigned int patient_zero_count;
 } model_config_t;
@@ -66,7 +66,7 @@ typedef struct {
 typedef struct {
     model_config_t config;
     model_stats_t model_stats;
-    relation_t* relation_array;
+    edge_t* edge_array;
     node_t* node_array;
     node_t* node_changes_array;
     node_t* patient_zero;
@@ -78,30 +78,30 @@ typedef struct {
     unsigned int current_timestep;
 
     unsigned int node_count;
-    unsigned int relation_count;
-    unsigned int all_relation_count;
+    unsigned int edge_count;
+    unsigned int all_edge_count;
 
 } model_parameters_t;
 
 
 model_parameters_t GenerateParameters(model_config_t config);
 node_t CreateNode(model_parameters_t* parameters, unsigned int id);
-relation_t CreateRelation(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b);
-int AddRelation(model_parameters_t* parameters, relation_t relation);
-int RemoveRelation(model_parameters_t* parameters, relation_t* relation);
-int RemoveReferenceRelation(node_t* node, int relation_index);
+edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b);
+int AddEdge(model_parameters_t* parameters, edge_t edge);
+int RemoveEdge(model_parameters_t* parameters, edge_t* edge);
+int RemoveReferenceEdge(node_t* node, int edge_index);
 /**
-** @deprecated Use node->relation_count instead
+** @deprecated Use node->edge_count instead
 */
-int RelationsCount(model_parameters_t* parameters, node_t* node);
+int EdgesCount(model_parameters_t* parameters, node_t* node);
 
 int RandomInt(model_parameters_t* parameters);
 
-int CalculateTransmissionProbability(model_parameters_t* parameters, relation_t* relation);
+int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge);
 int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);
-int AttemptRelation(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
+int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 
-void RelationTick(model_parameters_t* parameters, relation_t* relation);
+void EdgeTick(model_parameters_t* parameters, edge_t* edge);
 void NodeTick(model_parameters_t* parameters, node_t* node);
 int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartment_e new_compartment);
 void ApplyNodeChanges(model_parameters_t* parameters);

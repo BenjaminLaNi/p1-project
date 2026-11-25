@@ -21,8 +21,8 @@ model_parameters_t GenerateParameters(model_config_t config) {
     model_stats_t stats;
     stats.infected_count = 0;
     stats.recovered_count = 0;
-    stats.relation_attempts = 0;
-    stats.relation_successes = 0;
+    stats.edge_attempts = 0;
+    stats.edge_successes = 0;
     stats.susceptible_count = 0;
     stats.total_elapsed_infected_time = 0;
     stats.transmission_attempts = 0;
@@ -32,10 +32,10 @@ model_parameters_t GenerateParameters(model_config_t config) {
     parameters.total_random_uses = 0;
     parameters.current_timestep = 0;
     parameters.node_count = 0;
-    parameters.relation_count = 0;
-    parameters.all_relation_count = 0;
+    parameters.edge_count = 0;
+    parameters.all_edge_count = 0;
     parameters.model_stats = stats;
-    parameters.relation_array = NULL;
+    parameters.edge_array = NULL;
     parameters.node_array = NULL;
     parameters.patient_zero = NULL;
     return parameters;
@@ -46,120 +46,120 @@ node_t CreateNode(model_parameters_t* parameters, unsigned int id) {
     node.id = id;
     node.infected_timestep = -1;
     node.compartment = Susceptible;
-    node.relations = NULL;
-    node.relation_count = 0;
+    node.edges = NULL;
+    node.edge_count = 0;
     return node;
 }
 
-relation_t CreateRelation(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b) {
-    relation_t relation;
-    relation.id = id;
-    relation.node_a = node_a;
-    relation.node_b = node_b;
-    relation.start_timestep = parameters->current_timestep;
-    relation.successful_transmission = 0;
-    return relation;
+edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b) {
+    edge_t edge;
+    edge.id = id;
+    edge.node_a = node_a;
+    edge.node_b = node_b;
+    edge.start_timestep = parameters->current_timestep;
+    edge.successful_transmission = 0;
+    return edge;
 }
 
-static void RetargetRelationIndex(node_t* node, int from_index, int to_index) {
-    if (!node || !node->relations) return;
-    for (int i = 0; i < node->relation_count; i++) {
-        if (node->relations[i] == from_index) {
-            node->relations[i] = to_index;
+static void RetargetEdgeIndex(node_t* node, int from_index, int to_index) {
+    if (!node || !node->edges) return;
+    for (int i = 0; i < node->edge_count; i++) {
+        if (node->edges[i] == from_index) {
+            node->edges[i] = to_index;
         }
     }
 }
 
-int AddRelation(model_parameters_t* parameters, relation_t relation) {
-    if (!realloc_array(&parameters->relation_array, sizeof(relation_t) * (parameters->relation_count + 1))) {
+int AddEdge(model_parameters_t* parameters, edge_t edge) {
+    if (!realloc_array(&parameters->edge_array, sizeof(edge_t) * (parameters->edge_count + 1))) {
         return -1;
     }
-    int index = (int)parameters->relation_count++;
-    if (!realloc_array(&relation.node_a->relations, sizeof(int) * (relation.node_a->relation_count + 1))) {
+    int index = (int)parameters->edge_count++;
+    if (!realloc_array(&edge.node_a->edges, sizeof(int) * (edge.node_a->edge_count + 1))) {
         return -1;
     }
-    if (!realloc_array(&relation.node_b->relations, sizeof(int) * (relation.node_b->relation_count + 1))) {
+    if (!realloc_array(&edge.node_b->edges, sizeof(int) * (edge.node_b->edge_count + 1))) {
         return -1;
     }
-    relation.node_a->relations[relation.node_a->relation_count++] = index;
-    relation.node_b->relations[relation.node_b->relation_count++] = index;
-    relation.start_timestep = parameters->current_timestep;
-    parameters->relation_array[index] = relation;
-    parameters->all_relation_count++;
-    return (int)relation.id;
+    edge.node_a->edges[edge.node_a->edge_count++] = index;
+    edge.node_b->edges[edge.node_b->edge_count++] = index;
+    edge.start_timestep = parameters->current_timestep;
+    parameters->edge_array[index] = edge;
+    parameters->all_edge_count++;
+    return (int)edge.id;
 }
 
-int RemoveRelation(model_parameters_t* parameters, relation_t* relation) {
-    if (!parameters || !relation || parameters->relation_count == 0) {
+int RemoveEdge(model_parameters_t* parameters, edge_t* edge) {
+    if (!parameters || !edge || parameters->edge_count == 0) {
         return -1;
     }
 
-    int index = (int)(relation - parameters->relation_array);
-    if (index < 0 || index >= (int)parameters->relation_count) {
+    int index = (int)(edge - parameters->edge_array);
+    if (index < 0 || index >= (int)parameters->edge_count) {
         return -1;
     }
 
-    node_t* node_a = parameters->relation_array[index].node_a;
-    node_t* node_b = parameters->relation_array[index].node_b;
-    RemoveReferenceRelation(node_a, index);
-    RemoveReferenceRelation(node_b, index);
+    node_t* node_a = parameters->edge_array[index].node_a;
+    node_t* node_b = parameters->edge_array[index].node_b;
+    RemoveReferenceEdge(node_a, index);
+    RemoveReferenceEdge(node_b, index);
 
-    int last = (int)parameters->relation_count - 1;
+    int last = (int)parameters->edge_count - 1;
     if (index != last) {
-        parameters->relation_array[index] = parameters->relation_array[last];
-        node_t* moved_a = parameters->relation_array[index].node_a;
-        node_t* moved_b = parameters->relation_array[index].node_b;
-        RetargetRelationIndex(moved_a, last, index);
+        parameters->edge_array[index] = parameters->edge_array[last];
+        node_t* moved_a = parameters->edge_array[index].node_a;
+        node_t* moved_b = parameters->edge_array[index].node_b;
+        RetargetEdgeIndex(moved_a, last, index);
         if (moved_b != moved_a) {
-            RetargetRelationIndex(moved_b, last, index);
+            RetargetEdgeIndex(moved_b, last, index);
         }
     }
 
-    parameters->relation_count--;
-    if (parameters->relation_count == 0) {
-        free(parameters->relation_array);
-        parameters->relation_array = NULL;
+    parameters->edge_count--;
+    if (parameters->edge_count == 0) {
+        free(parameters->edge_array);
+        parameters->edge_array = NULL;
         return 0;
     }
 
-    realloc_array(&parameters->relation_array, parameters->relation_count * sizeof(relation_t));
-    return (int)parameters->relation_count;
+    realloc_array(&parameters->edge_array, parameters->edge_count * sizeof(edge_t));
+    return (int)parameters->edge_count;
 }
 
-int RemoveReferenceRelation(node_t* node, int relation_index) {
-    if (!node || !node->relations) return 1;
+int RemoveReferenceEdge(node_t* node, int edge_index) {
+    if (!node || !node->edges) return 1;
 
     int index = -1;
-    for (int i = 0; i < node->relation_count; i++)
+    for (int i = 0; i < node->edge_count; i++)
     {
-        if (node->relations[i] == relation_index)
+        if (node->edges[i] == edge_index)
         {
             index = i;
             break;
         }
     }
     if (index == -1) return 1;
-    if (index < node->relation_count - 1)
+    if (index < node->edge_count - 1)
     {
-        memmove(node->relations + index, node->relations + index + 1, (node->relation_count - index - 1) * sizeof(int));
+        memmove(node->edges + index, node->edges + index + 1, (node->edge_count - index - 1) * sizeof(int));
     }
-    node->relation_count--;
-    if (node->relation_count == 0) {
-        free(node->relations);
-        node->relations = NULL;
+    node->edge_count--;
+    if (node->edge_count == 0) {
+        free(node->edges);
+        node->edges = NULL;
         return 1;
     }
-    if (!realloc_array(&node->relations, node->relation_count * sizeof(int)))
+    if (!realloc_array(&node->edges, node->edge_count * sizeof(int)))
     {
         return 0;
     }
     return 1;
 }
 
-int RelationsCount(model_parameters_t* parameters, node_t* node) {
+int EdgesCount(model_parameters_t* parameters, node_t* node) {
     int count = 0;
-    for (int i = 0; i < parameters->relation_count; i++) {
-        if (parameters->relation_array[i].node_a == node || parameters->relation_array[i].node_a == node)
+    for (int i = 0; i < parameters->edge_count; i++) {
+        if (parameters->edge_array[i].node_a == node || parameters->edge_array[i].node_a == node)
             count++;
     }
     return count;
@@ -170,7 +170,7 @@ int RandomInt(model_parameters_t* parameters) {
     return generate_random() % RANDOM_FACTOR;
 }
 
-int CalculateTransmissionProbability(model_parameters_t* parameters, relation_t* relation) {
+int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge) {
     return 0;
 }
 
@@ -178,39 +178,39 @@ int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
     return 0;
 }
 
-int AttemptRelation(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {
-    if (node_a->relation_count >= parameters->config.max_relations || node_b->relation_count <= parameters->config.max_relations)
+int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {
+    if (node_a->edge_count >= parameters->config.max_edges || node_b->edge_count <= parameters->config.max_edges)
         return -1;
     int rng = RandomInt(parameters);
-    if (rng < parameters->config.relation_gain_probability)
+    if (rng < parameters->config.edge_gain_probability)
     {
-        int id = parameters->all_relation_count++;
-        AddRelation(parameters, CreateRelation(parameters, id, node_a, node_b));
+        int id = parameters->all_edge_count++;
+        AddEdge(parameters, CreateEdge(parameters, id, node_a, node_b));
         return id;
     }
     return -1;
 }
 
-void RelationTick(model_parameters_t* parameters, relation_t* relation) {
+void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
     // If one of the nodes are infected and one of them are susceptible the sum of their compartments would be 1. If not, return.
-    if (relation->node_a->compartment + relation->node_b->compartment != 1)
+    if (edge->node_a->compartment + edge->node_b->compartment != 1)
     {
         return;
     }
     node_t* susceptible_node;
     node_t* infected_node;
-    if (relation->node_a->compartment == Infected)
+    if (edge->node_a->compartment == Infected)
     {
-        infected_node = relation->node_a;
-        susceptible_node = relation->node_b;
+        infected_node = edge->node_a;
+        susceptible_node = edge->node_b;
     }
     else
     {
-        infected_node = relation->node_b;
-        susceptible_node = relation->node_a;
+        infected_node = edge->node_b;
+        susceptible_node = edge->node_a;
     }
     int rng = RandomInt(parameters);
-    if (rng < CalculateTransmissionProbability(parameters, relation))
+    if (rng < CalculateTransmissionProbability(parameters, edge))
     {
         if (!ChangeNodeCompartment(parameters, susceptible_node, Infected))
         {
@@ -253,8 +253,8 @@ void ApplyNodeChanges(model_parameters_t* parameters)
 {
     for (int i = 0; i < parameters->node_count; i++)
     {
-        parameters->node_changes_array[i].relations = parameters->node_array[i].relations;
-        parameters->node_changes_array[i].relation_count = parameters->node_array[i].relation_count;
+        parameters->node_changes_array[i].edges = parameters->node_array[i].edges;
+        parameters->node_changes_array[i].edge_count = parameters->node_array[i].edge_count;
         parameters->node_array[i] = parameters->node_changes_array[i];
     }
 }
@@ -274,28 +274,28 @@ void InitializeModel(model_parameters_t* parameters) {
 
     for (int node_id = 0; node_id < (int)parameters->node_count; node_id++) {
         node_t* node = &parameters->node_array[node_id];
-        if (node->relation_count >= (int)parameters->config.max_relations)
+        if (node->edge_count >= (int)parameters->config.max_edges)
             continue;
 
         for (int other_id = node_id + 1; other_id < (int)parameters->node_count; other_id++) {
-            if (node->relation_count >= (int)parameters->config.max_relations)
+            if (node->edge_count >= (int)parameters->config.max_edges)
                 break;
 
             node_t* other = &parameters->node_array[other_id];
-            if (other->relation_count >= (int)parameters->config.max_relations)
+            if (other->edge_count >= (int)parameters->config.max_edges)
                 continue;
 
-            if (RandomInt(parameters) < (int)parameters->config.initial_relation_probability) {
-                AddRelation(parameters, CreateRelation(parameters, parameters->all_relation_count, node, other));
+            if (RandomInt(parameters) < (int)parameters->config.initial_edge_probability) {
+                AddEdge(parameters, CreateEdge(parameters, parameters->all_edge_count, node, other));
             }
         }
     }
 }
 
 void TimeTick(model_parameters_t* parameters) {
-    for (int i = 0; i < parameters->relation_count; i++)
+    for (int i = 0; i < parameters->edge_count; i++)
     {
-        RelationTick(parameters, &parameters->relation_array[i]);
+        EdgeTick(parameters, &parameters->edge_array[i]);
     }
     for (int i = 0; i < parameters->node_count; i++)
     {
