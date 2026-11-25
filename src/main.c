@@ -16,36 +16,46 @@ void PrintEdges(model_parameters_t* parameters) {
         edge_t edge = parameters->edge_array[i];
         node_t node_a = *edge.node_a;
         node_t node_b = *edge.node_b;
-        printf("%u: %u <-> %u\n", edge.id, node_a.id, node_b.id);
+        printf("%u: %u(%c) <-> %u(%c)\n", edge.id, node_a.id, compartment_names[node_a.compartment][0], node_b.id, compartment_names[node_b.compartment][0]);
     }
     printf("\n");
 }
 
+void EveryTick(model_parameters_t* parameters)
+{
+    printf("\nTick %d:\n", parameters->current_timestep);
+    PrintNodes(parameters);
+    PrintEdges(parameters);
+}
+
 int main(void) {
-    fflush(stdout);
+    int population_count = 0;
+    int patient_zero_count = 0;
+    printf("Welcome to the most epidemic model!\nPopulation count: ");
+    scanf(" %d", &population_count);
+    printf("How many should be initially be infected: ");
+    scanf(" %d", &patient_zero_count);
     model_config_t config = {
-        .population_count = 20,
+        .population_count = population_count,
         .start_simulation_seed = 0  ,
         .timesteps_in_a_day = 2,
         .transmission_probability = 100,
         .recovery_probability = 100,
+        .min_ticks_infected = 5,
         .initial_edge_probability = 200,
         .edge_gain_probability = 0,
         .edge_loss_probability = 0,
         .min_edges = 1,
         .max_edges = 5,
-        .patient_zero_count = 2
+        .patient_zero_count = patient_zero_count
     };
     model_parameters_t parameters = GenerateParameters(config);
     InitializeModel(&parameters);
     PrintNodes(&parameters);
     PrintEdges(&parameters);
-    int removeIndex = 0;
-    scanf(" %d", &removeIndex);
-    if (removeIndex >= 0 && removeIndex < parameters.edge_count) {
-        RemoveEdge(&parameters, parameters.edge_array + removeIndex);
-    }
-    PrintNodes(&parameters);
-    PrintEdges(&parameters);
+    int ticks = 0;
+    printf("How many ticks to run?\n");
+    scanf(" %d", &ticks);
+    RunTicksAndRun(&parameters, ticks, EveryTick);
     return 0;
 }

@@ -54,6 +54,8 @@ typedef struct {
     unsigned int transmission_probability;
     unsigned int recovery_probability;
 
+    unsigned int min_ticks_infected;
+
     unsigned int initial_edge_probability;
     unsigned int edge_gain_probability;
     unsigned int edge_loss_probability;
@@ -69,8 +71,6 @@ typedef struct {
     edge_t* edge_array;
     node_t* node_array;
     node_t* node_changes_array;
-    node_t* patient_zero;
-
 
     unsigned int current_simulation_seed;
     unsigned int total_random_uses;
@@ -80,7 +80,6 @@ typedef struct {
     unsigned int node_count;
     unsigned int edge_count;
     unsigned int all_edge_count;
-
 } model_parameters_t;
 
 
@@ -97,8 +96,8 @@ int EdgesCount(model_parameters_t* parameters, node_t* node);
 
 int RandomInt(model_parameters_t* parameters);
 
-int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge);
-int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);
+unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge);
+unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 
 void EdgeTick(model_parameters_t* parameters, edge_t* edge);
@@ -108,5 +107,7 @@ void ApplyNodeChanges(model_parameters_t* parameters);
 
 void InitializeModel(model_parameters_t* parameters);
 void TimeTick(model_parameters_t* parameters);
+void RunTicks(model_parameters_t* parameters, int ticks);
+void RunTicksAndRun(model_parameters_t* parameters, int ticks, void (*tick_callback)(model_parameters_t*));
 
 #endif //P1_PROJECT_MODEL_H

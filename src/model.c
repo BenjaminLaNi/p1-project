@@ -37,7 +37,7 @@ model_parameters_t GenerateParameters(model_config_t config) {
     parameters.model_stats = stats;
     parameters.edge_array = NULL;
     parameters.node_array = NULL;
-    parameters.patient_zero = NULL;
+    parameters.node_changes_array = NULL;
     return parameters;
 }
 
@@ -170,12 +170,17 @@ int RandomInt(model_parameters_t* parameters) {
     return generate_random() % RANDOM_FACTOR;
 }
 
-int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge) {
-    return 0;
+unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge) {
+    return parameters->config.transmission_probability/parameters->config.timesteps_in_a_day;
 }
 
-int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
-    return 0;
+unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
+    if (node->compartment != Infected)
+        return 0;
+    int delta_time = parameters->current_timestep - node->infected_timestep;
+    if (delta_time < parameters->config.min_ticks_infected)
+        return 0;
+    return (unsigned int)(parameters->config.recovery_probability*(float)(delta_time/parameters->config.min_ticks_infected));
 }
 
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {
@@ -269,6 +274,19 @@ void InitializeModel(model_parameters_t* parameters) {
     for (int i = 0; i < parameters->config.population_count; i++) {
         parameters->node_array[i] = CreateNode(parameters, parameters->node_count++);
     }
+
+    int infected_count = 0;
+    while (infected_count < parameters->config.patient_zero_count)
+    {
+        int index = RandomInt(parameters) % parameters->config.population_count;
+        if (parameters->node_array[index].compartment != Infected)
+        {
+            parameters->node_array[index].compartment = Infected;
+            parameters->node_array[index].infected_timestep = 0;
+            infected_count++;
+        }
+    }
+
     parameters->node_changes_array = malloc(sizeof(node_t)*parameters->node_count);
     memcpy(parameters->node_changes_array, parameters->node_array, sizeof(node_t)*parameters->node_count);
 
@@ -290,6 +308,7 @@ void InitializeModel(model_parameters_t* parameters) {
             }
         }
     }
+
 }
 
 void TimeTick(model_parameters_t* parameters) {
@@ -303,4 +322,21 @@ void TimeTick(model_parameters_t* parameters) {
     }
     ApplyNodeChanges(parameters);
     parameters->current_timestep++;
+}
+
+void RunTicks(model_parameters_t* parameters, int ticks)
+{
+    RunTicksAndRun(parameters, ticks, NULL);
+}
+
+void RunTicksAndRun(model_parameters_t* parameters, int ticks, void (*tick_callback)(model_parameters_t*))
+{
+    if (!parameters || ticks < 1)
+        return;
+    for (int i = 0; i < ticks; i++)
+    {
+        TimeTick(parameters);
+        if (tick_callback != NULL)
+            tick_callback(parameters);
+    }
 }
