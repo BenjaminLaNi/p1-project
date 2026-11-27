@@ -2,7 +2,7 @@
 #include <stdio.h>
 
 void PrintNodes(model_parameters_t* parameters) {
-    printf("Nodes (%u):\n", parameters->node_count);
+    printf("Nodes (%u) (S:%u I:%u R:%u):\n", parameters->node_count, parameters->model_stats.susceptible_count, parameters->model_stats.infected_count, parameters->model_stats.recovered_count);
     for (int i = 0; i < parameters->node_count; i++) {
         node_t node = parameters->node_array[i];
         printf("%u: %s (%d Edges)\n", node.id, compartment_names[node.compartment], node.edge_count);
@@ -23,7 +23,7 @@ void PrintEdges(model_parameters_t* parameters) {
 
 void EveryTick(model_parameters_t* parameters)
 {
-    printf("\nTick %d:\n", parameters->current_timestep);
+    printf("\nTick %d:\n", parameters->current_tick);
     PrintNodes(parameters);
     PrintEdges(parameters);
 }
@@ -37,8 +37,8 @@ int main(void) {
     scanf(" %d", &patient_zero_count);
     model_config_t config = {
         .population_count = population_count,
-        .start_simulation_seed = 0  ,
-        .timesteps_in_a_day = 2,
+        .start_simulation_seed = 0,
+        .ticks_in_a_day = 2,
         .transmission_probability = 100,
         .recovery_probability = 100,
         .min_ticks_infected = 5,
@@ -57,5 +57,8 @@ int main(void) {
     printf("How many ticks to run?\n");
     scanf(" %d", &ticks);
     RunTicksAndRun(&parameters, ticks, EveryTick);
+    printf("\nFinal State:\n");
+    PrintNodes(&parameters);
+    PrintEdges(&parameters);
     return 0;
 }

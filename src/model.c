@@ -30,7 +30,7 @@ model_parameters_t GenerateParameters(model_config_t config) {
     parameters.config = config;
     parameters.current_simulation_seed = 0;
     parameters.total_random_uses = 0;
-    parameters.current_timestep = 0;
+    parameters.current_tick = 0;
     parameters.node_count = 0;
     parameters.edge_count = 0;
     parameters.all_edge_count = 0;
@@ -44,7 +44,7 @@ model_parameters_t GenerateParameters(model_config_t config) {
 node_t CreateNode(model_parameters_t* parameters, unsigned int id) {
     node_t node;
     node.id = id;
-    node.infected_timestep = -1;
+    node.infected_tick = -1;
     node.compartment = Susceptible;
     node.edges = NULL;
     node.edge_count = 0;
@@ -56,7 +56,7 @@ edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_
     edge.id = id;
     edge.node_a = node_a;
     edge.node_b = node_b;
-    edge.start_timestep = parameters->current_timestep;
+    edge.start_tick = parameters->current_tick;
     edge.successful_transmission = 0;
     return edge;
 }
@@ -83,7 +83,7 @@ int AddEdge(model_parameters_t* parameters, edge_t edge) {
     }
     edge.node_a->edges[edge.node_a->edge_count++] = index;
     edge.node_b->edges[edge.node_b->edge_count++] = index;
-    edge.start_timestep = parameters->current_timestep;
+    edge.start_tick = parameters->current_tick;
     parameters->edge_array[index] = edge;
     parameters->all_edge_count++;
     return (int)edge.id;
@@ -171,16 +171,16 @@ int RandomInt(model_parameters_t* parameters) {
 }
 
 unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge) {
-    return parameters->config.transmission_probability/parameters->config.timesteps_in_a_day;
+    return parameters->config.transmission_probability/parameters->config.ticks_in_a_day;
 }
 
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
     if (node->compartment != Infected)
         return 0;
-    int delta_time = parameters->current_timestep - node->infected_timestep;
+    int delta_time = parameters->current_tick - node->infected_tick;
     if (delta_time < parameters->config.min_ticks_infected)
         return 0;
-    return (unsigned int)(parameters->config.recovery_probability*(float)(delta_time/parameters->config.min_ticks_infected));
+    return (unsigned int)(parameters->config.recovery_probability*(float)(delta_time/(parameters->config.min_ticks_infected*2))/parameters->config.ticks_in_a_day);
 }
 
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {
@@ -214,6 +214,7 @@ void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
         infected_node = edge->node_b;
         susceptible_node = edge->node_a;
     }
+
     int rng = RandomInt(parameters);
     if (rng < CalculateTransmissionProbability(parameters, edge))
     {
@@ -241,15 +242,26 @@ void NodeTick(model_parameters_t* parameters, node_t* node) {
 
 int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartment_e new_compartment)
 {
+    if (parameters->node_changes_array[node->id].compartment == new_compartment)
+        return 1;
     if (node->compartment + 1 != new_compartment) // Don't forget this, in case this we change our approach and you can change compartments in other ways.
     {
         // Error handle?
         return 0;
     }
     parameters->node_changes_array[node->id].compartment = new_compartment;
-    if (new_compartment == Infected)
+    switch (new_compartment)
     {
-        parameters->node_changes_array[node->id].infected_timestep = (int)parameters->current_timestep;
+    case Infected:
+        parameters->node_changes_array[node->id].infected_tick = (int)parameters->current_tick;
+
+        parameters->model_stats.susceptible_count--;
+        parameters->model_stats.infected_count++;
+        break;
+    case Recovered:
+        parameters->model_stats.infected_count--;
+        parameters->model_stats.recovered_count++;
+        break;
     }
     return 1;
 }
@@ -282,10 +294,12 @@ void InitializeModel(model_parameters_t* parameters) {
         if (parameters->node_array[index].compartment != Infected)
         {
             parameters->node_array[index].compartment = Infected;
-            parameters->node_array[index].infected_timestep = 0;
+            parameters->node_array[index].infected_tick = 0;
             infected_count++;
         }
     }
+    parameters->model_stats.susceptible_count = parameters->node_count - infected_count;
+    parameters->model_stats.infected_count = infected_count;
 
     parameters->node_changes_array = malloc(sizeof(node_t)*parameters->node_count);
     memcpy(parameters->node_changes_array, parameters->node_array, sizeof(node_t)*parameters->node_count);
@@ -321,7 +335,7 @@ void TimeTick(model_parameters_t* parameters) {
         NodeTick(parameters, &parameters->node_array[i]);
     }
     ApplyNodeChanges(parameters);
-    parameters->current_timestep++;
+    parameters->current_tick++;
 }
 
 void RunTicks(model_parameters_t* parameters, int ticks)

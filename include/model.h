@@ -19,7 +19,7 @@ extern const char* compartment_names[];
 typedef struct {
     unsigned int id;
     compartment_e compartment;
-    int infected_timestep;
+    int infected_tick;
     int edge_count;
     int* edges; // indices into model_parameters_t.edge_array
 } node_t;
@@ -29,7 +29,7 @@ typedef struct {
     node_t* node_b;
 
     unsigned int id;
-    unsigned int start_timestep;
+    unsigned int start_tick;
     int successful_transmission;
 } edge_t;
 
@@ -49,7 +49,7 @@ typedef struct {
 
     unsigned int start_simulation_seed;
 
-    unsigned int timesteps_in_a_day;
+    unsigned int ticks_in_a_day;
 
     unsigned int transmission_probability;
     unsigned int recovery_probability;
@@ -75,7 +75,7 @@ typedef struct {
     unsigned int current_simulation_seed;
     unsigned int total_random_uses;
 
-    unsigned int current_timestep;
+    unsigned int current_tick;
 
     unsigned int node_count;
     unsigned int edge_count;
