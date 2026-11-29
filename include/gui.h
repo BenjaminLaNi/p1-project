@@ -1,0 +1,27 @@
+//
+// Created by Benjamin on 28/11/2026.
+//
+
+#ifndef P1_PROJECT_GUI_H
+#define P1_PROJECT_GUI_H
+
+#include <SDL3/SDL.h>
+#include "model.h"
+#include "nuklear_config.h"
+
+typedef struct gui {
+    struct nk_colorf bg;
+    SDL_Window *window;
+    SDL_Renderer *renderer;
+    struct nk_context *ctx;
+    model_parameters_t *model_params;
+    enum nk_anti_aliasing aa;
+} gui_t;
+
+gui_t *gui_create(void);
+void gui_destroy(gui_t *gui);
+/* Returns 0 when the window should close. */
+int gui_handle_event(gui_t *gui, SDL_Event *event);
+void gui_frame(gui_t *gui);
+
+#endif //P1_PROJECT_GUI_H

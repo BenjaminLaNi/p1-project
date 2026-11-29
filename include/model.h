@@ -106,6 +106,7 @@ int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartm
 void ApplyNodeChanges(model_parameters_t* parameters);
 
 void InitializeModel(model_parameters_t* parameters);
+void FreeModel(model_parameters_t* parameters);
 void TimeTick(model_parameters_t* parameters);
 void RunTicks(model_parameters_t* parameters, int ticks);
 void RunTicksAndRun(model_parameters_t* parameters, int ticks, void (*tick_callback)(model_parameters_t*));

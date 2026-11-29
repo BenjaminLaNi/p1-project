@@ -1,0 +1,239 @@
+//
+// Created by Benjamin on 28/11/2026.
+//
+
+#include "gui.h"
+#include "menu.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+graph_menu_t simulation_menu_state;
+
+typedef struct
+{
+    int initialized;
+    model_config_t config;
+} parameters_menu_t;
+
+static parameters_menu_t parameters_menu_state;
+
+static void initialize_parameters_state(void)
+{
+    parameters_menu_t *menu = &parameters_menu_state;
+    if (menu->initialized) {
+        return;
+    }
+    menu->config.population_count = 40;
+    menu->config.start_simulation_seed = 0;
+    menu->config.ticks_in_a_day = 10;
+    menu->config.transmission_probability = 200;
+    menu->config.recovery_probability = 100;
+    menu->config.min_ticks_infected = 20;
+    menu->config.initial_edge_probability = 80;
+    menu->config.edge_gain_probability = 20;
+    menu->config.edge_loss_probability = 20;
+    menu->config.min_edges = 0;
+    menu->config.max_edges = 6;
+    menu->config.patient_zero_count = 1;
+    menu->initialized = 1;
+}
+
+static void config_property(struct nk_context *ctx, const char *name, unsigned int *value, int min, int max, int step)
+{
+    int tmp = (int)*value;
+    nk_property_int(ctx, name, min, &tmp, max, step, 1.0f);
+    if (tmp < min) {
+        tmp = min;
+    }
+    *value = (unsigned int)tmp;
+}
+
+static void config_probability(struct nk_context *ctx, const char *name, unsigned int *value)
+{
+    float tmp = (float)*value / (float)RANDOM_FACTOR;
+    nk_property_float(ctx, name, 0.0f, &tmp, 1.0f, 0.01f, 0.005f);
+    if (tmp < 0.0f) {
+        tmp = 0.0f;
+    }
+    if (tmp > 1.0f) {
+        tmp = 1.0f;
+    }
+    *value = (unsigned int)(tmp * (float)RANDOM_FACTOR + 0.5f);
+}
+
+void simulation_menu(gui_t *gui)
+{
+    graph_menu_t* menu = &simulation_menu_state;
+    initialize_simulation_state();
+    struct nk_context *ctx = gui->ctx;
+    const struct nk_input *in = &ctx->input;
+    struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+    struct nk_rect total_space = nk_window_get_content_region(ctx);
+
+    if (gui->model_params == NULL || gui->model_params->node_count == 0)
+    {
+        nk_layout_row_dynamic(ctx, total_space.h, 1);
+        nk_label(ctx, "Please Initialize Model...", NK_TEXT_CENTERED);
+        return;
+    }
+
+    nk_layout_space_begin(ctx, NK_STATIC, total_space.h, 1);
+    {
+        if (menu->node_positions == NULL || menu->node_count != (int)gui->model_params->node_count) {
+            graph_view_build(menu, gui->model_params, total_space);
+        }
+        // Edges
+        for (int i = 0; i < gui->model_params->edge_count; i++)
+        {
+            edge_t* edge = &gui->model_params->edge_array[i];
+            struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu->scrolling);
+            struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu->scrolling);
+            nk_stroke_line(canvas, start.x, start.y, end.x, end.y, 1.0f, nk_rgb(100, 100, 100));
+        }
+        // Nodes
+        for (int i = 0; i < gui->model_params->node_count; i++)
+        {
+            node_t* node = &gui->model_params->node_array[i];
+            struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu->scrolling);
+            float r = menu->node_radius;
+            nk_fill_circle(canvas, nk_rect(center.x - r, center.y - r, r * 2.f, r * 2.f),
+                menu->node_colors[node->compartment]);
+        }
+    }
+    nk_layout_space_end(ctx);
+    if (nk_input_is_mouse_hovering_rect(in, nk_window_get_bounds(ctx)) && nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
+    {
+        menu->scrolling.x -= in->mouse.delta.x;
+        menu->scrolling.y -= in->mouse.delta.y;
+    }
+}
+
+void controls_menu(struct gui* gui)
+{
+    struct nk_context* ctx = gui->ctx;
+    nk_layout_row_dynamic(ctx, 22, 1);
+    nk_label(ctx, "I am controls", NK_TEXT_CENTERED);
+}
+
+void parameters_menu(gui_t *gui)
+{
+    struct nk_context *ctx = gui->ctx;
+    parameters_menu_t *menu = &parameters_menu_state;
+    model_config_t *config = &menu->config;
+
+    initialize_parameters_state();
+
+    nk_layout_row_dynamic(ctx, 22, 1);
+    nk_label(ctx, "Population", NK_TEXT_LEFT);
+    config_property(ctx, "Count", &config->population_count, 2, 200, 1);
+    config_property(ctx, "Patient zero", &config->patient_zero_count, 1, 200, 1);
+    config_property(ctx, "Seed (0=random)", &config->start_simulation_seed, 0, 999999, 1);
+
+    nk_label(ctx, "Disease", NK_TEXT_LEFT);
+    config_property(ctx, "Ticks / day", &config->ticks_in_a_day, 1, 48, 1);
+    config_probability(ctx, "Transmission", &config->transmission_probability);
+    config_probability(ctx, "Recovery", &config->recovery_probability);
+    config_property(ctx, "Min infected ticks", &config->min_ticks_infected, 0, 500, 1);
+
+    nk_label(ctx, "Network", NK_TEXT_LEFT);
+    config_probability(ctx, "Initial edges", &config->initial_edge_probability);
+    config_probability(ctx, "Edge gain", &config->edge_gain_probability);
+    config_probability(ctx, "Edge loss", &config->edge_loss_probability);
+    config_property(ctx, "Min edges", &config->min_edges, 0, 20, 1);
+    config_property(ctx, "Max edges", &config->max_edges, 1, 20, 1);
+
+    if (config->patient_zero_count > config->population_count) {
+        config->patient_zero_count = config->population_count;
+    }
+    if (config->min_edges > config->max_edges) {
+        config->min_edges = config->max_edges;
+    }
+
+    nk_layout_row_dynamic(ctx, 30, 1);
+    if (nk_button_label(ctx, "Initialize")) {
+        if (gui->model_params) {
+            FreeModel(gui->model_params);
+        } else {
+            gui->model_params = malloc(sizeof(*gui->model_params));
+        }
+        if (gui->model_params) {
+            *gui->model_params = GenerateParameters(*config);
+            InitializeModel(gui->model_params);
+            graph_view_free(&simulation_menu_state);
+        }
+    }
+
+    if (gui->model_params && gui->model_params->node_count > 0) {
+        if (nk_button_label(ctx, "Step")) {
+            TimeTick(gui->model_params);
+        }
+        nk_layout_row_dynamic(ctx, 20, 1);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->current_tick);
+        nk_labelf(ctx, NK_TEXT_LEFT, "S %u  I %u  R %u",
+            gui->model_params->model_stats.susceptible_count,
+            gui->model_params->model_stats.infected_count,
+            gui->model_params->model_stats.recovered_count);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->edge_count);
+    }
+}
+
+void initialize_simulation_state()
+{
+    graph_menu_t* menu = &simulation_menu_state;
+    if (!menu->initialized)
+    {
+        menu->node_count = 0;
+        menu->scrolling = nk_vec2(0.f, 0.f);
+        menu->node_radius = 12.f;
+        menu->initialized = 1;
+        menu->node_colors[Susceptible] = nk_rgb(0, 255, 0);
+        menu->node_colors[Infected] = nk_rgb(255, 0, 0);
+        menu->node_colors[Recovered] = nk_rgb(0, 0, 255);
+        menu->node_positions = NULL;
+    }
+}
+
+struct nk_vec2 to_screen(struct nk_context* ctx, struct nk_vec2 point, struct nk_vec2 scroll)
+{
+    point = nk_layout_space_to_screen(ctx, point);
+    point.x -= scroll.x;
+    point.y -= scroll.y;
+    return point;
+}
+
+void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct nk_rect area)
+{
+    float cx = area.w * 0.5f;
+    float cy = area.h * 0.5f;
+    float ring = fminf(cx, cy) - menu->node_radius * 3.f;
+    int n = (int)parameters->node_count;
+
+    graph_view_free(menu);
+    if (n <= 0) {
+        return;
+    }
+    menu->node_positions = malloc((size_t)n * sizeof(*menu->node_positions));
+    if (!menu->node_positions) {
+        return;
+    }
+    menu->node_count = n;
+    menu->scrolling = nk_vec2(0.f, 0.f);
+    if (ring < menu->node_radius * 2.f) {
+        ring = menu->node_radius * 2.f;
+    }
+    for (int i = 0; i < n; i++)
+    {
+        float a = (2.f * NK_PI * i) / (float)n - NK_PI * 0.5f;
+        menu->node_positions[i].x = cx + ring * cosf(a);
+        menu->node_positions[i].y = cy + ring * sinf(a);
+    }
+}
+
+void graph_view_free(graph_menu_t* menu)
+{
+    free(menu->node_positions);
+    menu->node_positions = NULL;
+    menu->node_count = 0;
+}

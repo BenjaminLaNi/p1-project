@@ -325,6 +325,27 @@ void InitializeModel(model_parameters_t* parameters) {
 
 }
 
+void FreeModel(model_parameters_t* parameters)
+{
+    if (!parameters) {
+        return;
+    }
+    if (parameters->node_array) {
+        for (unsigned int i = 0; i < parameters->node_count; i++) {
+            free(parameters->node_array[i].edges);
+        }
+        free(parameters->node_array);
+        parameters->node_array = NULL;
+    }
+    free(parameters->edge_array);
+    parameters->edge_array = NULL;
+    free(parameters->node_changes_array);
+    parameters->node_changes_array = NULL;
+    parameters->node_count = 0;
+    parameters->edge_count = 0;
+    parameters->all_edge_count = 0;
+}
+
 void TimeTick(model_parameters_t* parameters) {
     for (int i = 0; i < parameters->edge_count; i++)
     {
