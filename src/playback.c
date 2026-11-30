@@ -41,13 +41,11 @@ void playback_update(model_parameters_t* parameters, playback_t* playback, uint6
     playback->accumulator -= (double)n;
     for (int t = 0; t < n; t++)
     {
-        if (parameters->snapshot.model_stats.infected_count > 0)
+        if (playback->view_tick < playback->frontier_tick || parameters->snapshot.model_stats.infected_count > 0)
             playback_advance_tick(parameters, playback);
         else
         {
             playback->playing = 0;
-            playback->finished = 1;
-            parameters->snapshot.model_stats.eradicated_tick = parameters->snapshot.current_tick;
             break;
         }
     }
@@ -61,12 +59,20 @@ void playback_advance_tick(model_parameters_t* parameters, playback_t* playback)
     }
     else if (playback->view_tick == playback->frontier_tick)
     {
+        if (playback->finished)
+            return;
         TimeTick(parameters);
         FreeSnapshot(&playback->frontier_snapshot);
         CopySnapshot(&parameters->snapshot, &playback->frontier_snapshot);
         playback->frontier_tick++;
+        playback->view_tick++;
+        if (parameters->snapshot.model_stats.infected_count == 0)
+        {
+            playback->playing = 0;
+            playback->finished = 1;
+            parameters->snapshot.model_stats.eradicated_tick = playback->frontier_tick;
+        }
     }
-    playback->view_tick++;
     int stride = __max(playback->frontier_tick/MAX_SNAPSHOTS, 1);
     if (
         playback->view_tick % stride == 0 && playback->last_checkpoint_tick < playback->view_tick)
@@ -117,7 +123,10 @@ int playback_restore_snapshot(model_parameters_t* live, playback_t* playback, in
 {
     if (tick == playback->frontier_tick)
     {
-        return RestoreSnapshot(live, &playback->frontier_snapshot);
+        if (!RestoreSnapshot(live, &playback->frontier_snapshot))
+            return 0;
+        playback->view_tick = tick;
+        return 1;
     }
     int index = playback_seek(playback, tick);
     if (index == -1)
@@ -141,5 +150,6 @@ int playback_restore_snapshot(model_parameters_t* live, playback_t* playback, in
     tmp.snapshot.node_changes_array = NULL;
     FreeSnapshot(&tmp.snapshot);
     set_random_seed(live->snapshot.rng_state);
+    playback->view_tick = tick;
     return 1;
 }

@@ -20,7 +20,7 @@ typedef struct
     double accumulator;
     int checkpoint_count;
     int playing;
-    int ticks_per_second;
+    unsigned int ticks_per_second;
     int view_tick;
     int last_checkpoint_tick;
     // frontier, noun (/frʌnˈtɪər/): fig. A frontier is also a border between what is known and what is not known

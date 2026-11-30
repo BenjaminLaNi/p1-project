@@ -395,6 +395,7 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
         if (dest->edge_array == NULL)
         {
             FreeNodes(dest->node_array, dest->node_count);
+            dest->node_array = NULL;
             return 0;
         }
 
@@ -416,7 +417,9 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
     if (dest->node_changes_array == NULL)
     {
         FreeNodes(dest->node_array, dest->node_count);
+        dest->node_array = NULL;
         free(dest->edge_array);
+        dest->edge_array = NULL;
         return 0;
     }
     for (int i = 0; i < dest->node_count; i++)

@@ -159,30 +159,34 @@ void controls_menu(struct gui* gui)
             }
         }
     }
-
+    int tick = pb->view_tick;
     // Controls Row
     if (!model_initialized)
         nk_widget_disable_begin(ctx);
 
-    nk_layout_row_begin(ctx, NK_DYNAMIC, 28, 6);
+    nk_layout_row_template_begin(ctx, 28);
+    nk_layout_row_template_push_static(ctx, 28);
+    nk_layout_row_template_push_static(ctx, 28);
+    nk_layout_row_template_push_static(ctx, 28);
+    nk_layout_row_template_push_static(ctx, 50);
+    nk_layout_row_template_push_variable(ctx, 160);
+    nk_layout_row_template_push_variable(ctx, 120);
+    nk_layout_row_template_end(ctx);
 
-    nk_layout_row_push(ctx, 0.03f);
     if (nk_widget_is_hovered(ctx))
         nk_tooltip(ctx, model_initialized ? "Step Back" : "Initialize Model First...");
-    if (model_initialized && pb->view_tick == 0)
+    if (model_initialized && tick == 0)
         nk_widget_disable_begin(ctx);
     if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT))
     {
         playback_restore_snapshot(gui->model_params, pb, pb->view_tick - 1);
-        pb->view_tick = pb->view_tick - 1;
     }
-    if (model_initialized && pb->view_tick == 0)
+    if (model_initialized && tick == 0)
         nk_widget_disable_end(ctx);
 
-    if (model_initialized && pb->finished && pb->view_tick == pb->frontier_tick)
+    if (model_initialized && pb->finished && tick == pb->frontier_tick)
         nk_widget_disable_begin(ctx);
 
-    nk_layout_row_push(ctx, 0.03f);
     if (nk_widget_is_hovered(ctx))
         nk_tooltip(ctx, model_initialized ? pb->playing ? "Pause" : "Play" : "Initialize Model First...");
     if (pb->playing ? nk_button_label(ctx, "||") : nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT))
@@ -190,7 +194,6 @@ void controls_menu(struct gui* gui)
         pb->playing = !pb->playing;
     }
 
-    nk_layout_row_push(ctx, 0.03f);
     if (nk_widget_is_hovered(ctx))
         nk_tooltip(ctx, model_initialized ? "Step Forward" : "Initialize Model First...");
     if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT))
@@ -198,18 +201,12 @@ void controls_menu(struct gui* gui)
         playback_advance_tick(gui->model_params, pb);
     }
 
-    if (model_initialized && pb->finished && pb->view_tick == pb->frontier_tick)
+    if (model_initialized && pb->finished && tick == pb->frontier_tick)
         nk_widget_disable_end(ctx);
 
-    nk_layout_row_push(ctx, 0.29f);
     nk_label(ctx, "Speed", NK_TEXT_RIGHT);
-
-    nk_layout_row_push(ctx, 0.42f);
     config_property(ctx, "Ticks/s", &pb->ticks_per_second, 1, 60, 1);
-
-    nk_layout_row_push(ctx, 0.20f);
-    nk_labelf(ctx, NK_TEXT_RIGHT, "Tick %d/%d", pb->view_tick, pb->frontier_tick);
-    nk_layout_row_end(ctx);
+    nk_labelf(ctx, NK_TEXT_RIGHT, "Tick %d/%d", tick, pb->frontier_tick);
 
     if (!model_initialized)
         nk_widget_disable_end(ctx);
