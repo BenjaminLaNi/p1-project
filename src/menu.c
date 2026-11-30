@@ -128,10 +128,16 @@ void simulation_menu(gui_t *gui)
     }
     nk_layout_space_end(ctx);
 
-    if (!nk_input_is_mouse_hovering_rect(in, total_space))
-        return;
-    if (nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
+
+    if (nk_input_is_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, total_space, 1))
+        menu->is_panning = 1;
+    if (menu->is_panning)
     {
+        if (!nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
+        {
+            menu->is_panning = 0;
+            return;
+        }
         float r = menu->zoom_radius_effect ? menu->node_radius : menu->node_radius / menu->zoom;
         float left = menu->node_bounds.x - r;
         float top = menu->node_bounds.y - r;
@@ -144,6 +150,8 @@ void simulation_menu(gui_t *gui)
             (top - PAN_PADDING) * menu->zoom - total_space.h,
             (bottom + PAN_PADDING) * menu->zoom);
     }
+    if (!nk_input_is_mouse_hovering_rect(in, total_space))
+        return;
     if (in->mouse.scroll_delta.y != 0)
     {
         struct nk_vec2 world = to_world(ctx, in->mouse.pos, menu);
@@ -318,6 +326,7 @@ void initialize_simulation_state()
     {
         menu->node_count = 0;
         menu->pan = nk_vec2(0.f, 0.f);
+        menu->is_panning = 0;
         menu->zoom = 1.0f;
         menu->node_radius = 12.f;
         menu->initialized = 1;

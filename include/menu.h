@@ -39,6 +39,7 @@ typedef struct
     float node_radius;
     struct nk_color node_colors[3];
     struct nk_vec2 pan;
+    int is_panning;
     nk_bool zoom_radius_effect;
     float zoom;
 } graph_menu_t;
