@@ -30,8 +30,7 @@ void playback_update(model_parameters_t* parameters, playback_t* playback, uint6
         return;
     }
 
-    double delta = __max((now_ns - playback->last_ns) / 1e9, 0.f); // 1e9: nanosecond
-    delta = __min(delta, 0.25f);
+    double delta = clamp((now_ns - playback->last_ns) / 1e9, 0.f, 0.25f); // 1e9: nanosecond
     playback->last_ns = now_ns;
     if (!playback->playing)
         return;

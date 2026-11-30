@@ -40,7 +40,7 @@ void playback_advance_tick(model_parameters_t* parameters, playback_t* playback)
  */
 int playback_seek(playback_t* playback, int tick);
 int playback_restore_snapshot(model_parameters_t* live, playback_t* playback, int tick);
-extern inline playback_t playback_create(uint64_t now_ns)
+static inline playback_t playback_create(uint64_t now_ns)
 {
     playback_t p = {
         .checkpoint_count = 0,
