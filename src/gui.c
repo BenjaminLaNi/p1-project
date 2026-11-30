@@ -45,7 +45,7 @@ static void gui_draw(gui_t *gui)
 
     if (nk_begin(ctx, "Simulation", nk_rect(25, 25, 915, 625),
                  NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
-                 NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE))
+                 NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE | NK_WINDOW_NO_SCROLLBAR))
     {
         simulation_menu(gui);
     }
