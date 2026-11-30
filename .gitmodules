@@ -2,3 +2,6 @@
 [submodule "external/SDL"]
 	path = external/SDL
 	url = https://github.com/libsdl-org/SDL.git
+[submodule "Nuklear_fork"]
+	path = external/Nuklear
+	url = https://github.com/BenjaminLaNi/Nuklear.git
