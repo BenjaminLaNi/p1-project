@@ -26,6 +26,7 @@ add_executable(p1_project
 target_include_directories(p1_project PRIVATE
         include
         external/Nuklear
+        external
 )
 
 target_link_libraries(p1_project PRIVATE SDL3::SDL3)

@@ -71,6 +71,8 @@ gui_t *gui_create(void)
 {
     gui_t *gui;
     float font_scale;
+    int window_w;
+    int window_h;
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         return NULL;
@@ -81,7 +83,16 @@ gui_t *gui_create(void)
         return NULL;
     }
 
-    if (!SDL_CreateWindowAndRenderer(WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT,
+    /* WINDOW_* are logical (Nuklear) sizes. Grow the OS window by the
+     * display content scale so SetRenderScale still leaves a 1200x800 canvas. */
+    font_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    if (font_scale <= 0.0f) {
+        font_scale = 1.0f;
+    }
+    window_w = (int)SDL_lroundf((float)WINDOW_WIDTH * font_scale);
+    window_h = (int)SDL_lroundf((float)WINDOW_HEIGHT * font_scale);
+
+    if (!SDL_CreateWindowAndRenderer(WINDOW_TITLE, window_w, window_h,
                                      SDL_WINDOW_RESIZABLE, &gui->window, &gui->renderer)) {
         SDL_free(gui);
         return NULL;

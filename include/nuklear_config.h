@@ -100,6 +100,7 @@ char *nk_sdl_dtoa(char *str, double d);
 #define STBRP_ASSERT          SDL_assert
 /* There is no need to define STBTT_malloc/STBTT_free macros
  * Nuklear will define those to user-provided nk_allocator */
+#define NK_UINT_DRAW_INDEX
 
 #include "nuklear.h"
 

@@ -1,6 +1,6 @@
 [submodule "external/Nuklear"]
 	path = external/Nuklear
-	url = https://github.com/Immediate-Mode-UI/Nuklear.git
+	url = https://github.com/BenjaminLaNi/Nuklear.git
 [submodule "external/SDL"]
 	path = external/SDL
 	url = https://github.com/libsdl-org/SDL.git

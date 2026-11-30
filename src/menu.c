@@ -25,18 +25,18 @@ static void initialize_parameters_state(void)
     if (menu->initialized) {
         return;
     }
-    menu->config.population_count = 40;
+    menu->config.population_count = 30;
     menu->config.start_simulation_seed = 0;
-    menu->config.ticks_in_a_day = 10;
-    menu->config.transmission_probability = 200;
+    menu->config.ticks_in_a_day = 2;
+    menu->config.transmission_probability = 100;
     menu->config.recovery_probability = 100;
-    menu->config.min_ticks_infected = 20;
-    menu->config.initial_edge_probability = 80;
-    menu->config.edge_gain_probability = 20;
-    menu->config.edge_loss_probability = 20;
-    menu->config.min_edges = 0;
-    menu->config.max_edges = 6;
-    menu->config.patient_zero_count = 1;
+    menu->config.min_ticks_infected = 5;
+    menu->config.initial_edge_probability = 200;
+    menu->config.edge_gain_probability = 100;
+    menu->config.edge_loss_probability = 100;
+    menu->config.min_edges = 1;
+    menu->config.max_edges = 5;
+    menu->config.patient_zero_count = 3;
     menu->initialized = 1;
 }
 
@@ -127,7 +127,7 @@ void parameters_menu(gui_t *gui)
 
     nk_layout_row_dynamic(ctx, 22, 1);
     nk_label(ctx, "Population", NK_TEXT_LEFT);
-    config_property(ctx, "Count", &config->population_count, 2, 200, 1);
+    config_property(ctx, "Count", &config->population_count, 2, 3000, 1);
     config_property(ctx, "Patient zero", &config->patient_zero_count, 1, 200, 1);
     config_property(ctx, "Seed (0=random)", &config->start_simulation_seed, 0, 999999, 1);
 
@@ -141,8 +141,8 @@ void parameters_menu(gui_t *gui)
     config_probability(ctx, "Initial edges", &config->initial_edge_probability);
     config_probability(ctx, "Edge gain", &config->edge_gain_probability);
     config_probability(ctx, "Edge loss", &config->edge_loss_probability);
-    config_property(ctx, "Min edges", &config->min_edges, 0, 20, 1);
-    config_property(ctx, "Max edges", &config->max_edges, 1, 20, 1);
+    config_property(ctx, "Min edges", &config->min_edges, 0, 40, 1);
+    config_property(ctx, "Max edges", &config->max_edges, 1, 40, 1);
 
     if (config->patient_zero_count > config->population_count) {
         config->patient_zero_count = config->population_count;
