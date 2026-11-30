@@ -34,6 +34,7 @@ typedef struct {
 } edge_t;
 
 typedef struct {
+    int eradicated_tick;
     unsigned int susceptible_count;
     unsigned int infected_count;
     unsigned int recovered_count;
@@ -65,14 +66,15 @@ typedef struct {
     unsigned int patient_zero_count;
 } model_config_t;
 
-typedef struct {
-    model_config_t config;
+typedef struct
+{
     model_stats_t model_stats;
     edge_t* edge_array;
     node_t* node_array;
     node_t* node_changes_array;
 
-    unsigned int current_simulation_seed;
+    unsigned long rng_state; /* live LCG; updated by RandomInt */
+    unsigned int init_seed; /* seed used at Initialize; never overwritten */
     unsigned int total_random_uses;
 
     unsigned int current_tick;
@@ -80,6 +82,11 @@ typedef struct {
     unsigned int node_count;
     unsigned int edge_count;
     unsigned int all_edge_count;
+} model_snapshot_t;
+
+typedef struct {
+    model_config_t config;
+    model_snapshot_t snapshot;
 } model_parameters_t;
 
 
@@ -106,7 +113,12 @@ int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartm
 void ApplyNodeChanges(model_parameters_t* parameters);
 
 void InitializeModel(model_parameters_t* parameters);
+void FreeNodes(node_t* nodes, int count);
+int CopyModel(model_parameters_t* src, model_parameters_t* dest);
 void FreeModel(model_parameters_t* parameters);
+int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest);
+void FreeSnapshot(model_snapshot_t* snapshot);
+int RestoreSnapshot(model_parameters_t* live, const model_snapshot_t* src);
 void TimeTick(model_parameters_t* parameters);
 void RunTicks(model_parameters_t* parameters, int ticks);
 void RunTicksAndRun(model_parameters_t* parameters, int ticks, void (*tick_callback)(model_parameters_t*));

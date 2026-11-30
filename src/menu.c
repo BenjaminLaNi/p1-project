@@ -85,7 +85,7 @@ void simulation_menu(gui_t *gui)
     struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
     struct nk_rect total_space = nk_window_get_content_region(ctx);
 
-    if (gui->model_params == NULL || gui->model_params->node_count == 0)
+    if (gui->model_params == NULL || gui->model_params->snapshot.node_count == 0)
     {
         nk_layout_row_dynamic(ctx, total_space.h, 1);
         nk_label(ctx, "Please Initialize Model...", NK_TEXT_CENTERED);
@@ -94,22 +94,22 @@ void simulation_menu(gui_t *gui)
 
     nk_layout_space_begin(ctx, NK_STATIC, total_space.h, 1);
     {
-        if (menu->node_positions == NULL || menu->node_count != (int)gui->model_params->node_count) {
+        if (menu->node_positions == NULL || menu->node_count != (int)gui->model_params->snapshot.node_count) {
             graph_view_build(menu, gui->model_params, total_space);
         }
         // Edges
-        for (int i = 0; i < gui->model_params->edge_count; i++)
+        for (int i = 0; i < gui->model_params->snapshot.edge_count; i++)
         {
-            edge_t* edge = &gui->model_params->edge_array[i];
-            struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu);
-            struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu);
-            nk_stroke_line(canvas, start.x, start.y, end.x, end.y, menu->zoom_radius_effect ? __max(1.0f, menu->zoom) : 1.0f, nk_rgb(100, 100, 100));
+            edge_t* edge = &gui->model_params->snapshot.edge_array[i];
+            struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu->scrolling);
+            struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu->scrolling);
+            nk_stroke_line(canvas, start.x, start.y, end.x, end.y, 1.0f, nk_rgb(100, 100, 100));
         }
         // Nodes
-        for (int i = 0; i < gui->model_params->node_count; i++)
+        for (int i = 0; i < gui->model_params->snapshot.node_count; i++)
         {
-            node_t* node = &gui->model_params->node_array[i];
-            struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu);
+            node_t* node = &gui->model_params->snapshot.node_array[i];
+            struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu->scrolling);
             float r = menu->node_radius;
             if (menu->zoom_radius_effect)
                 r *= menu->zoom;
@@ -157,8 +157,91 @@ void simulation_menu(gui_t *gui)
 void controls_menu(struct gui* gui)
 {
     struct nk_context* ctx = gui->ctx;
-    nk_layout_row_dynamic(ctx, 22, 1);
-    nk_label(ctx, "I am controls", NK_TEXT_CENTERED);
+    playback_t* pb = &gui->playback;
+    int model_initialized = gui->model_params && gui->model_params->snapshot.node_count > 0;
+    // Timeline Row
+    nk_layout_row_dynamic(ctx, 32, 1);
+    struct nk_rect bar;
+    if (nk_widget(&bar, ctx) != NK_WIDGET_INVALID)
+    {
+        struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+        const struct nk_input *in = &ctx->input;
+        int frontier = pb->frontier_tick;
+        float denom = (float)(frontier > 0 ? frontier : 1);
+        float play_x = bar.x + (pb->view_tick / denom) * bar.w;
+
+        // Empty bar
+        nk_fill_rect(canvas, bar, 2.0f, nk_rgb(40, 40, 48));
+        if (frontier > 0)
+        {
+            struct nk_rect filled = bar;
+            filled.w = play_x - bar.x;
+            nk_fill_rect(canvas, filled, 2.0f, nk_rgb(70, 110, 160));
+        }
+        nk_stroke_line(canvas, play_x, bar.y, play_x, bar.y + bar.h, 2.0f, nk_rgb(240, 240, 240));
+
+        if (model_initialized && nk_input_has_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, bar, nk_true))
+        {
+            float p = clamp((in->mouse.pos.x - bar.x) / bar.w, 0.f, 1.f);
+            int tick = (int)(p * (float)frontier + 0.5f); // +0.5f to round correctly
+            if (tick != pb->view_tick)
+            {
+                playback_restore_snapshot(gui->model_params, pb, tick);
+                pb->view_tick = tick;
+            }
+        }
+    }
+    int tick = pb->view_tick;
+    // Controls Row
+    if (!model_initialized)
+        nk_widget_disable_begin(ctx);
+
+    nk_layout_row_template_begin(ctx, 28);
+    nk_layout_row_template_push_static(ctx, 28);
+    nk_layout_row_template_push_static(ctx, 28);
+    nk_layout_row_template_push_static(ctx, 28);
+    nk_layout_row_template_push_static(ctx, 50);
+    nk_layout_row_template_push_variable(ctx, 160);
+    nk_layout_row_template_push_variable(ctx, 120);
+    nk_layout_row_template_end(ctx);
+
+    if (nk_widget_is_hovered(ctx))
+        nk_tooltip(ctx, model_initialized ? "Step Back" : "Initialize Model First...");
+    if (model_initialized && tick == 0)
+        nk_widget_disable_begin(ctx);
+    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT))
+    {
+        playback_restore_snapshot(gui->model_params, pb, pb->view_tick - 1);
+    }
+    if (model_initialized && tick == 0)
+        nk_widget_disable_end(ctx);
+
+    if (model_initialized && pb->finished && tick == pb->frontier_tick)
+        nk_widget_disable_begin(ctx);
+
+    if (nk_widget_is_hovered(ctx))
+        nk_tooltip(ctx, model_initialized ? pb->playing ? "Pause" : "Play" : "Initialize Model First...");
+    if (pb->playing ? nk_button_label(ctx, "||") : nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT))
+    {
+        pb->playing = !pb->playing;
+    }
+
+    if (nk_widget_is_hovered(ctx))
+        nk_tooltip(ctx, model_initialized ? "Step Forward" : "Initialize Model First...");
+    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT))
+    {
+        playback_advance_tick(gui->model_params, pb);
+    }
+
+    if (model_initialized && pb->finished && tick == pb->frontier_tick)
+        nk_widget_disable_end(ctx);
+
+    nk_label(ctx, "Speed", NK_TEXT_RIGHT);
+    config_property(ctx, "Ticks/s", &pb->ticks_per_second, 1, 60, 1);
+    nk_labelf(ctx, NK_TEXT_RIGHT, "Tick %d/%d", tick, pb->frontier_tick);
+
+    if (!model_initialized)
+        nk_widget_disable_end(ctx);
 }
 
 void parameters_menu(gui_t *gui)
@@ -209,20 +292,22 @@ void parameters_menu(gui_t *gui)
             *gui->model_params = GenerateParameters(*config);
             InitializeModel(gui->model_params);
             graph_view_free(&simulation_menu_state);
+            playback_reset(gui->model_params, &gui->playback, SDL_GetTicksNS());
         }
     }
 
-    if (gui->model_params && gui->model_params->node_count > 0) {
-        if (nk_button_label(ctx, "Step")) {
-            TimeTick(gui->model_params);
-        }
+    if (gui->model_params && gui->model_params->snapshot.node_count > 0) {
         nk_layout_row_dynamic(ctx, 20, 1);
-        nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->current_tick);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->snapshot.current_tick);
         nk_labelf(ctx, NK_TEXT_LEFT, "S %u  I %u  R %u",
-            gui->model_params->model_stats.susceptible_count,
-            gui->model_params->model_stats.infected_count,
-            gui->model_params->model_stats.recovered_count);
-        nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->edge_count);
+            gui->model_params->snapshot.model_stats.susceptible_count,
+            gui->model_params->snapshot.model_stats.infected_count,
+            gui->model_params->snapshot.model_stats.recovered_count);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->snapshot.edge_count);
+        if (gui->playback.finished && gui->playback.frontier_tick >= 0)
+        {
+            nk_labelf(ctx, NK_TEXT_CENTERED, "Eradicated at Tick %d", gui->playback.frontier_tick);
+        }
     }
 }
 
@@ -266,7 +351,7 @@ void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct
     float cx = area.w * 0.5f;
     float cy = area.h * 0.5f;
     float ring = fminf(cx, cy) - menu->node_radius * 3.f;
-    int n = (int)parameters->node_count;
+    int n = (int)parameters->snapshot.node_count;
 
     graph_view_free(menu);
     if (n <= 0) {

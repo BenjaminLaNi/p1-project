@@ -8,6 +8,7 @@
 #include <SDL3/SDL.h>
 #include "model.h"
 #include "nuklear_config.h"
+#include "playback.h"
 
 typedef struct gui {
     struct nk_colorf bg;
@@ -15,6 +16,7 @@ typedef struct gui {
     SDL_Renderer *renderer;
     struct nk_context *ctx;
     model_parameters_t *model_params;
+    playback_t playback;
     enum nk_anti_aliasing aa;
 } gui_t;
 
