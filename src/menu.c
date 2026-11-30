@@ -268,9 +268,6 @@ void parameters_menu(gui_t *gui)
     }
 
     if (gui->model_params && gui->model_params->snapshot.node_count > 0) {
-        if (nk_button_label(ctx, "Step")) {
-            playback_advance_tick(gui->model_params, &gui->playback);
-        }
         nk_layout_row_dynamic(ctx, 20, 1);
         nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->snapshot.current_tick);
         nk_labelf(ctx, NK_TEXT_LEFT, "S %u  I %u  R %u",
@@ -278,6 +275,10 @@ void parameters_menu(gui_t *gui)
             gui->model_params->snapshot.model_stats.infected_count,
             gui->model_params->snapshot.model_stats.recovered_count);
         nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->snapshot.edge_count);
+        if (gui->playback.finished && gui->playback.frontier_tick >= 0)
+        {
+            nk_labelf(ctx, NK_TEXT_CENTERED, "Eradicated at Tick %d", gui->playback.frontier_tick);
+        }
     }
 }
 
