@@ -39,9 +39,9 @@ typedef struct
     float node_radius;
     struct nk_color node_colors[3];
     struct nk_vec2 pan;
-    int is_panning;
-    nk_bool zoom_radius_effect;
     float zoom;
+    nk_bool is_panning;
+    nk_bool zoom_radius_effect;
 } graph_menu_t;
 extern graph_menu_t simulation_menu_state;
 
