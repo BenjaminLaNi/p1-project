@@ -5,9 +5,12 @@
 #include "gui.h"
 #include "menu.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+#include "helper.h"
 
 graph_menu_t simulation_menu_state;
 
@@ -98,25 +101,56 @@ void simulation_menu(gui_t *gui)
         for (int i = 0; i < gui->model_params->edge_count; i++)
         {
             edge_t* edge = &gui->model_params->edge_array[i];
-            struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu->scrolling);
-            struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu->scrolling);
-            nk_stroke_line(canvas, start.x, start.y, end.x, end.y, 1.0f, nk_rgb(100, 100, 100));
+            struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu);
+            struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu);
+            nk_stroke_line(canvas, start.x, start.y, end.x, end.y, menu->zoom_radius_effect ? __max(1.0f, menu->zoom) : 1.0f, nk_rgb(100, 100, 100));
         }
         // Nodes
         for (int i = 0; i < gui->model_params->node_count; i++)
         {
             node_t* node = &gui->model_params->node_array[i];
-            struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu->scrolling);
+            struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu);
             float r = menu->node_radius;
+            if (menu->zoom_radius_effect)
+                r *= menu->zoom;
             nk_fill_circle(canvas, nk_rect(center.x - r, center.y - r, r * 2.f, r * 2.f),
                 menu->node_colors[node->compartment]);
         }
+
+        if (nk_contextual_begin(ctx, 0, nk_vec2(200, 220), nk_window_get_bounds(ctx))) {
+            nk_layout_row_dynamic(ctx, 25, 1);
+            if (nk_contextual_item_symbol_label(ctx, menu->zoom_radius_effect ? NK_SYMBOL_X : NK_SYMBOL_NONE, " Zoom Affects Node Size", NK_TEXT_RIGHT))
+            {
+                menu->zoom_radius_effect = !menu->zoom_radius_effect;
+            }
+            nk_contextual_end(ctx);
+        }
     }
     nk_layout_space_end(ctx);
-    if (nk_input_is_mouse_hovering_rect(in, nk_window_get_bounds(ctx)) && nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
+
+    if (!nk_input_is_mouse_hovering_rect(in, total_space))
+        return;
+    if (nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
     {
-        menu->scrolling.x -= in->mouse.delta.x;
-        menu->scrolling.y -= in->mouse.delta.y;
+        float r = menu->zoom_radius_effect ? menu->node_radius : menu->node_radius / menu->zoom;
+        float left = menu->node_bounds.x - r;
+        float top = menu->node_bounds.y - r;
+        float right = left + menu->node_bounds.w + 2*r; //2*r to undo the first - r and apply + r;
+        float bottom = top + menu->node_bounds.h + 2*r;
+        menu->pan.x = clamp(menu->pan.x - in->mouse.delta.x,
+            (left - PAN_PADDING) * menu->zoom - total_space.w,
+            (right + PAN_PADDING) * menu->zoom);
+        menu->pan.y = clamp(menu->pan.y - in->mouse.delta.y,
+            (top - PAN_PADDING) * menu->zoom - total_space.h,
+            (bottom + PAN_PADDING) * menu->zoom);
+    }
+    if (in->mouse.scroll_delta.y != 0)
+    {
+        struct nk_vec2 world = to_world(ctx, in->mouse.pos, menu);
+        float new_zoom = clamp(menu->zoom * powf(1.1f, in->mouse.scroll_delta.y), ZOOM_MIN, ZOOM_MAX);
+        menu->zoom = new_zoom;
+        struct nk_vec2 anchor = nk_layout_space_to_local(ctx, in->mouse.pos);
+        menu->pan = nk_vec2(world.x * menu->zoom - anchor.x, world.y * menu->zoom - anchor.y);
     }
 }
 
@@ -198,22 +232,33 @@ void initialize_simulation_state()
     if (!menu->initialized)
     {
         menu->node_count = 0;
-        menu->scrolling = nk_vec2(0.f, 0.f);
+        menu->pan = nk_vec2(0.f, 0.f);
+        menu->zoom = 1.0f;
         menu->node_radius = 12.f;
         menu->initialized = 1;
         menu->node_colors[Susceptible] = nk_rgb(0, 255, 0);
         menu->node_colors[Infected] = nk_rgb(255, 0, 0);
         menu->node_colors[Recovered] = nk_rgb(0, 0, 255);
         menu->node_positions = NULL;
+        menu->node_bounds = nk_rect(0, 0, 0, 0);
+        menu->zoom_radius_effect = nk_true;
     }
 }
 
-struct nk_vec2 to_screen(struct nk_context* ctx, struct nk_vec2 point, struct nk_vec2 scroll)
+struct nk_vec2 to_screen(struct nk_context* ctx, struct nk_vec2 world, const graph_menu_t* menu)
 {
-    point = nk_layout_space_to_screen(ctx, point);
-    point.x -= scroll.x;
-    point.y -= scroll.y;
-    return point;
+    struct nk_vec2 scaled = nk_vec2(world.x * menu->zoom, world.y * menu->zoom);
+    world = nk_layout_space_to_screen(ctx, scaled);
+    world.x -= menu->pan.x;
+    world.y -= menu->pan.y;
+    return world;
+}
+
+struct nk_vec2 to_world(struct nk_context* ctx, struct nk_vec2 screen, const graph_menu_t* menu)
+{
+    struct nk_vec2 local =  nk_layout_space_to_local(ctx, screen);
+    return nk_vec2((local.x + menu->pan.x) / menu->zoom,
+        (local.y + menu->pan.y) / menu->zoom);
 }
 
 void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct nk_rect area)
@@ -232,7 +277,8 @@ void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct
         return;
     }
     menu->node_count = n;
-    menu->scrolling = nk_vec2(0.f, 0.f);
+    menu->pan = nk_vec2(0.f, 0.f);
+    float min_x = FLT_MAX, min_y = FLT_MAX, max_x = -FLT_MAX, max_y = -FLT_MAX;
     if (ring < menu->node_radius * 2.f) {
         ring = menu->node_radius * 2.f;
     }
@@ -241,7 +287,18 @@ void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct
         float a = (2.f * NK_PI * i) / (float)n - NK_PI * 0.5f;
         menu->node_positions[i].x = cx + ring * cosf(a);
         menu->node_positions[i].y = cy + ring * sinf(a);
+
+        if (menu->node_positions[i].x < min_x)
+            min_x = menu->node_positions[i].x;
+        else if (menu->node_positions[i].x > max_x)
+            max_x = menu->node_positions[i].x;
+
+        if (menu->node_positions[i].y < min_y)
+            min_y = menu->node_positions[i].y;
+        else if (menu->node_positions[i].y > max_y)
+            max_y = menu->node_positions[i].y;
     }
+    menu->node_bounds = nk_rect(min_x, min_y, max_x - min_x, max_y - min_y);
 }
 
 void graph_view_free(graph_menu_t* menu)

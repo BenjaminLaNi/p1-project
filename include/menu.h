@@ -5,6 +5,10 @@
 #ifndef P1_PROJECT_MENU_H
 #define P1_PROJECT_MENU_H
 
+#define ZOOM_MIN 0.1f
+#define ZOOM_MAX 32.0f
+#define PAN_PADDING 0.0f
+
 struct gui;
 typedef struct
 {
@@ -31,13 +35,17 @@ typedef struct
     int initialized;
     int node_count;
     struct nk_vec2* node_positions;
+    struct nk_rect node_bounds;
     float node_radius;
     struct nk_color node_colors[3];
-    struct nk_vec2 scrolling;
+    struct nk_vec2 pan;
+    nk_bool zoom_radius_effect;
+    float zoom;
 } graph_menu_t;
 extern graph_menu_t simulation_menu_state;
 
-struct nk_vec2 to_screen(struct nk_context* ctx, struct nk_vec2 point, struct nk_vec2 scroll);
+struct nk_vec2 to_screen(struct nk_context* ctx, struct nk_vec2 world, const graph_menu_t* menu);
+struct nk_vec2 to_world(struct nk_context* ctx, struct nk_vec2 screen, const graph_menu_t* menu);
 
 void simulation_menu(struct gui *gui);
 void parameters_menu(struct gui *gui);
