@@ -10,6 +10,16 @@
 #include "menu.h"
 #include <stdlib.h>
 
+char *nk_sdl_dtoa(char *str, double d)
+{
+    SDL_assert(str);
+    if (!str) {
+        return NULL;
+    }
+    (void)SDL_snprintf(str, 64, "%.17g", d);
+    return str;
+}
+
 #define WINDOW_WIDTH 1200
 #define WINDOW_HEIGHT 800
 #define WINDOW_TITLE "Epidemic Model"

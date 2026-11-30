@@ -3,14 +3,12 @@ project(p1_project C)
 
 set(CMAKE_C_STANDARD 11)
 
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIGURATION>")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIGURATION>")
 
-list(APPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/external/SDL3")
-find_package(SDL3 REQUIRED)
+add_subdirectory(external/SDL EXCLUDE_FROM_ALL)
 
-add_executable(p1_project)
-
-target_sources(p1_project
-PRIVATE
+add_executable(p1_project
         src/main.c
         src/model.c
         src/random.c
@@ -27,12 +25,7 @@ PRIVATE
 
 target_include_directories(p1_project PRIVATE
         include
-        external/Nuklear)
+        external/Nuklear
+)
 
-target_link_libraries(p1_project SDL3::SDL3)
-
-add_custom_command(TARGET p1_project POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "$<TARGET_FILE:SDL3::SDL3>"
-        "$<TARGET_FILE_DIR:p1_project>"
-        VERBATIM)
+target_link_libraries(p1_project PRIVATE SDL3::SDL3)
