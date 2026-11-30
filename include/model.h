@@ -65,9 +65,8 @@ typedef struct {
     unsigned int patient_zero_count;
 } model_config_t;
 
-typedef struct {
-    model_config_t config;
-    model_stats_t model_stats;
+typedef struct
+{
     edge_t* edge_array;
     node_t* node_array;
     node_t* node_changes_array;
@@ -80,6 +79,12 @@ typedef struct {
     unsigned int node_count;
     unsigned int edge_count;
     unsigned int all_edge_count;
+} model_snapshot_t;
+
+typedef struct {
+    model_config_t config;
+    model_stats_t model_stats;
+    model_snapshot_t snapshot;
 } model_parameters_t;
 
 

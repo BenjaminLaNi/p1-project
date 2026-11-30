@@ -82,7 +82,7 @@ void simulation_menu(gui_t *gui)
     struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
     struct nk_rect total_space = nk_window_get_content_region(ctx);
 
-    if (gui->model_params == NULL || gui->model_params->node_count == 0)
+    if (gui->model_params == NULL || gui->model_params->snapshot.node_count == 0)
     {
         nk_layout_row_dynamic(ctx, total_space.h, 1);
         nk_label(ctx, "Please Initialize Model...", NK_TEXT_CENTERED);
@@ -91,21 +91,21 @@ void simulation_menu(gui_t *gui)
 
     nk_layout_space_begin(ctx, NK_STATIC, total_space.h, 1);
     {
-        if (menu->node_positions == NULL || menu->node_count != (int)gui->model_params->node_count) {
+        if (menu->node_positions == NULL || menu->node_count != (int)gui->model_params->snapshot.node_count) {
             graph_view_build(menu, gui->model_params, total_space);
         }
         // Edges
-        for (int i = 0; i < gui->model_params->edge_count; i++)
+        for (int i = 0; i < gui->model_params->snapshot.edge_count; i++)
         {
-            edge_t* edge = &gui->model_params->edge_array[i];
+            edge_t* edge = &gui->model_params->snapshot.edge_array[i];
             struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu->scrolling);
             struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu->scrolling);
             nk_stroke_line(canvas, start.x, start.y, end.x, end.y, 1.0f, nk_rgb(100, 100, 100));
         }
         // Nodes
-        for (int i = 0; i < gui->model_params->node_count; i++)
+        for (int i = 0; i < gui->model_params->snapshot.node_count; i++)
         {
-            node_t* node = &gui->model_params->node_array[i];
+            node_t* node = &gui->model_params->snapshot.node_array[i];
             struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu->scrolling);
             float r = menu->node_radius;
             nk_fill_circle(canvas, nk_rect(center.x - r, center.y - r, r * 2.f, r * 2.f),
@@ -178,17 +178,17 @@ void parameters_menu(gui_t *gui)
         }
     }
 
-    if (gui->model_params && gui->model_params->node_count > 0) {
+    if (gui->model_params && gui->model_params->snapshot.node_count > 0) {
         if (nk_button_label(ctx, "Step")) {
             TimeTick(gui->model_params);
         }
         nk_layout_row_dynamic(ctx, 20, 1);
-        nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->current_tick);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->snapshot.current_tick);
         nk_labelf(ctx, NK_TEXT_LEFT, "S %u  I %u  R %u",
             gui->model_params->model_stats.susceptible_count,
             gui->model_params->model_stats.infected_count,
             gui->model_params->model_stats.recovered_count);
-        nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->edge_count);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->snapshot.edge_count);
     }
 }
 
@@ -221,7 +221,7 @@ void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct
     float cx = area.w * 0.5f;
     float cy = area.h * 0.5f;
     float ring = fminf(cx, cy) - menu->node_radius * 3.f;
-    int n = (int)parameters->node_count;
+    int n = (int)parameters->snapshot.node_count;
 
     graph_view_free(menu);
     if (n <= 0) {

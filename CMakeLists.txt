@@ -21,6 +21,8 @@ add_executable(p1_project
         include/gui.h
         include/menu.h
         include/nuklear_config.h
+        src/playback.c
+        include/playback.h
 )
 
 target_include_directories(p1_project PRIVATE
