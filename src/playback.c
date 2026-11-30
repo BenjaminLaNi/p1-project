@@ -2,3 +2,96 @@
 // Created by Benjamin on 30/11/2026.
 //
 #include "playback.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "helper.h"
+
+void playback_update(model_parameters_t* parameters, playback_t* playback, uint64_t now_ns)
+{
+    if (!parameters || parameters->snapshot.node_count == 0)
+    {
+        playback->last_ns = now_ns;
+        return;
+    }
+
+    double delta = __max((now_ns - playback->last_ns) / 1e9, 0.f);
+    delta = __min(delta, 0.25f);
+    playback->last_ns = now_ns;
+    if (!playback->playing)
+        return;
+
+    playback->accumulator += delta * (double)playback->ticks_per_second;
+
+    int n = __min((int)playback->accumulator, MAX_TICKS_PER_FRAME);
+    playback->accumulator -= (double)n;
+    for (int t = 0; t < n; t++)
+    {
+        playback_advance_tick(parameters, playback);
+    }
+}
+
+void playback_advance_tick(model_parameters_t* parameters, playback_t* playback)
+{
+    if (playback->view_tick < playback->frontier_tick)
+    {
+        playback_restore_snapshot(parameters, playback, playback->view_tick + 1);
+    }
+    else if (playback->view_tick == playback->frontier_tick)
+    {
+        TimeTick(parameters);
+        FreeSnapshot(&playback->frontier_snapshot);
+        CopySnapshot(&parameters->snapshot, &playback->frontier_snapshot);
+        playback->frontier_tick++;
+    }
+    playback->view_tick++;
+    if (playback->last_checkpoint_tick < playback->view_tick && __max(playback->frontier_tick/MAX_SNAPSHOTS, 1) == playback->view_tick)
+    {
+        CopySnapshot(&parameters->snapshot, &playback->checkpoints[playback->checkpoint_count++]);
+        playback->last_checkpoint_tick = playback->view_tick;
+    }
+}
+
+int playback_seek(playback_t* playback, int tick)
+{
+    // Check if tick is more than the frontier tick
+    if (playback->frontier_tick < tick || tick < 0)
+        return -1;
+
+    int index = 0;
+    for (int i = 1; i < playback->checkpoint_count; i++)
+    {
+        if (playback->checkpoints[i].current_tick > tick)
+            return index;
+        if (playback->checkpoints[i].current_tick == tick)
+            return i;
+        index = i;
+    }
+    return index;
+}
+
+int playback_restore_snapshot(model_parameters_t* live, playback_t* playback, int tick)
+{
+    int index = playback_seek(playback, tick);
+    if (index == -1)
+        return 0;
+    model_parameters_t tmp;
+    memset(&tmp, 0, sizeof(tmp));
+    tmp.config = live->config;
+    CopySnapshot(&playback->checkpoints[index], &tmp.snapshot);
+    if (tmp.snapshot.current_tick != tick)
+    {
+        int n = tick - tmp.snapshot.current_tick;
+        RunTicks(&tmp, n);
+    }
+
+    FreeSnapshot(&live->snapshot);
+    live->snapshot = tmp.snapshot;
+    // Null temporary snapshot pointers, so free doesn't affect the live pointers.
+    tmp.snapshot.node_array = NULL;
+    tmp.snapshot.edge_array = NULL;
+    tmp.snapshot.node_changes_array = NULL;
+    FreeSnapshot(&tmp.snapshot);
+    return 1;
+}

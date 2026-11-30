@@ -34,7 +34,7 @@ model_parameters_t GenerateParameters(model_config_t config) {
     parameters.snapshot.node_count = 0;
     parameters.snapshot.edge_count = 0;
     parameters.snapshot.all_edge_count = 0;
-    parameters.model_stats = stats;
+    parameters.snapshot.model_stats = stats;
     parameters.snapshot.edge_array = NULL;
     parameters.snapshot.node_array = NULL;
     parameters.snapshot.node_changes_array = NULL;
@@ -166,8 +166,11 @@ int EdgesCount(model_parameters_t* parameters, node_t* node) {
 }
 
 int RandomInt(model_parameters_t* parameters) {
+    set_random_seed(parameters->snapshot.current_simulation_seed);
     parameters->snapshot.total_random_uses++;
-    return generate_random() % RANDOM_FACTOR;
+    int r = generate_random() % RANDOM_FACTOR;
+    parameters->snapshot.current_simulation_seed = get_random_seed();
+    return r;
 }
 
 unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge) {
@@ -255,12 +258,12 @@ int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartm
     case Infected:
         parameters->snapshot.node_changes_array[node->id].infected_tick = (int)parameters->snapshot.current_tick;
 
-        parameters->model_stats.susceptible_count--;
-        parameters->model_stats.infected_count++;
+        parameters->snapshot.model_stats.susceptible_count--;
+        parameters->snapshot.model_stats.infected_count++;
         break;
     case Recovered:
-        parameters->model_stats.infected_count--;
-        parameters->model_stats.recovered_count++;
+        parameters->snapshot.model_stats.infected_count--;
+        parameters->snapshot.model_stats.recovered_count++;
         break;
     }
     return 1;
@@ -281,6 +284,7 @@ void InitializeModel(model_parameters_t* parameters) {
         parameters->config.start_simulation_seed = time(NULL);
     }
     set_random_seed(parameters->config.start_simulation_seed);
+    parameters->snapshot.current_simulation_seed = parameters->config.start_simulation_seed;
 
     parameters->snapshot.node_array = malloc(sizeof(node_t)*parameters->config.population_count);
     for (int i = 0; i < parameters->config.population_count; i++) {
@@ -298,8 +302,8 @@ void InitializeModel(model_parameters_t* parameters) {
             infected_count++;
         }
     }
-    parameters->model_stats.susceptible_count = parameters->snapshot.node_count - infected_count;
-    parameters->model_stats.infected_count = infected_count;
+    parameters->snapshot.model_stats.susceptible_count = parameters->snapshot.node_count - infected_count;
+    parameters->snapshot.model_stats.infected_count = infected_count;
 
     parameters->snapshot.node_changes_array = malloc(sizeof(node_t)*parameters->snapshot.node_count);
     memcpy(parameters->snapshot.node_changes_array, parameters->snapshot.node_array, sizeof(node_t)*parameters->snapshot.node_count);
@@ -322,28 +326,103 @@ void InitializeModel(model_parameters_t* parameters) {
             }
         }
     }
+    parameters->snapshot.rng_state = get_random_seed();
+}
 
+int CopyModel(model_parameters_t* src, model_parameters_t* dest)
+{
+    dest->config = src->config;
+    CopySnapshot(&src->snapshot, &dest->snapshot);
 }
 
 void FreeModel(model_parameters_t* parameters)
 {
-    if (!parameters) {
+    if (!parameters)
         return;
-    }
-    if (parameters->snapshot.node_array) {
-        for (unsigned int i = 0; i < parameters->snapshot.node_count; i++) {
-            free(parameters->snapshot.node_array[i].edges);
+    FreeSnapshot(&parameters->snapshot);
+}
+
+int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
+{
+    dest->model_stats = src->model_stats;
+    dest->current_tick = src->current_tick;
+    dest->node_count = src->node_count;
+    dest->edge_count = src->edge_count;
+    dest->all_edge_count = src->all_edge_count;
+    dest->current_simulation_seed = src->current_simulation_seed;
+    dest->total_random_uses = src->total_random_uses;
+    dest->rng_state = src->rng_state;
+
+    dest->node_array = NULL;
+    dest->edge_array = NULL;
+    dest->node_changes_array = NULL;
+
+    dest->node_array = malloc(dest->node_count * sizeof(node_t));
+    if (dest->node_array == NULL) return 0;
+    for (int i = 0; i < dest->node_count; i++)
+    {
+        node_t* node = &src->node_array[i];
+        node_t dn = {.id = node->id, .compartment = node->compartment, .infected_tick = node->compartment, .edge_count = node->edge_count, .edges = NULL};
+        if (dn.edge_count > 0)
+        {
+            dn.edges = malloc(dn.edge_count * sizeof(int));
+            memcpy(dn.edges, node->edges, dn.edge_count * sizeof(int));
         }
-        free(parameters->snapshot.node_array);
-        parameters->snapshot.node_array = NULL;
+        dest->node_array[i] = dn;
     }
-    free(parameters->snapshot.edge_array);
-    parameters->snapshot.edge_array = NULL;
-    free(parameters->snapshot.node_changes_array);
-    parameters->snapshot.node_changes_array = NULL;
-    parameters->snapshot.node_count = 0;
-    parameters->snapshot.edge_count = 0;
-    parameters->snapshot.all_edge_count = 0;
+
+    dest->edge_array = malloc(dest->edge_count * sizeof(edge_t));
+    if (dest->edge_array == NULL) return 0;
+    for (int i = 0; i < dest->edge_count; i++)
+    {
+        edge_t* edge = &src->edge_array[i];
+        edge_t de = {
+            .node_a = &dest->node_array[edge->node_a->id],
+            .node_b = &dest->node_array[edge->node_b->id],
+            .id = edge->id,
+            .start_tick = edge->start_tick,
+            .successful_transmission = edge->successful_transmission
+        };
+    }
+
+    dest->node_changes_array = malloc(dest->node_count * sizeof(node_t));
+    if (dest->node_changes_array == NULL) return 0;
+    for (int i = 0; i < dest->node_count; i++)
+    {
+        node_t* node = &dest->node_array[i];
+        node_t dn = {.id = node->id, .compartment = node->compartment, .infected_tick = node->compartment, .edge_count = node->edge_count, .edges = node->edges};
+        dest->node_array[i] = dn;
+    }
+    return 1;
+}
+
+void FreeSnapshot(model_snapshot_t* snapshot)
+{
+    if (!snapshot)
+        return;
+    if (snapshot->node_array) {
+        for (unsigned int i = 0; i < snapshot->node_count; i++) {
+            free(snapshot->node_array[i].edges);
+        }
+        free(snapshot->node_array);
+        snapshot->node_array = NULL;
+    }
+    free(snapshot->edge_array);
+    snapshot->edge_array = NULL;
+    free(snapshot->node_changes_array);
+    snapshot->node_changes_array = NULL;
+    snapshot->node_count = 0;
+    snapshot->edge_count = 0;
+    snapshot->all_edge_count = 0;
+}
+
+int RestoreSnapshot(model_parameters_t* live, const model_snapshot_t* src)
+{
+    FreeSnapshot(&live->snapshot);
+    if (!CopySnapshot(src, &live->snapshot))
+        return 0;
+    set_random_seed(live->snapshot.rng_state);
+    return 1;
 }
 
 void TimeTick(model_parameters_t* parameters) {
@@ -374,4 +453,5 @@ void RunTicksAndRun(model_parameters_t* parameters, int ticks, void (*tick_callb
         if (tick_callback != NULL)
             tick_callback(parameters);
     }
+    parameters->snapshot.rng_state = get_random_seed();
 }

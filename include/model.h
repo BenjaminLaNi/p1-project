@@ -67,10 +67,12 @@ typedef struct {
 
 typedef struct
 {
+    model_stats_t model_stats;
     edge_t* edge_array;
     node_t* node_array;
     node_t* node_changes_array;
 
+    unsigned int rng_state;
     unsigned int current_simulation_seed;
     unsigned int total_random_uses;
 
@@ -83,7 +85,6 @@ typedef struct
 
 typedef struct {
     model_config_t config;
-    model_stats_t model_stats;
     model_snapshot_t snapshot;
 } model_parameters_t;
 
@@ -111,7 +112,11 @@ int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartm
 void ApplyNodeChanges(model_parameters_t* parameters);
 
 void InitializeModel(model_parameters_t* parameters);
+int CopyModel(model_parameters_t* src, model_parameters_t* dest);
 void FreeModel(model_parameters_t* parameters);
+int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest);
+void FreeSnapshot(model_snapshot_t* snapshot);
+int RestoreSnapshot(model_parameters_t* live, const model_snapshot_t* src);
 void TimeTick(model_parameters_t* parameters);
 void RunTicks(model_parameters_t* parameters, int ticks);
 void RunTicksAndRun(model_parameters_t* parameters, int ticks, void (*tick_callback)(model_parameters_t*));

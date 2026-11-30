@@ -185,9 +185,9 @@ void parameters_menu(gui_t *gui)
         nk_layout_row_dynamic(ctx, 20, 1);
         nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->snapshot.current_tick);
         nk_labelf(ctx, NK_TEXT_LEFT, "S %u  I %u  R %u",
-            gui->model_params->model_stats.susceptible_count,
-            gui->model_params->model_stats.infected_count,
-            gui->model_params->model_stats.recovered_count);
+            gui->model_params->snapshot.model_stats.susceptible_count,
+            gui->model_params->snapshot.model_stats.infected_count,
+            gui->model_params->snapshot.model_stats.recovered_count);
         nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->snapshot.edge_count);
     }
 }
