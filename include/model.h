@@ -72,8 +72,8 @@ typedef struct
     node_t* node_array;
     node_t* node_changes_array;
 
-    unsigned int rng_state;
-    unsigned int current_simulation_seed;
+    unsigned long rng_state; /* live LCG; updated by RandomInt */
+    unsigned int init_seed; /* seed used at Initialize; never overwritten */
     unsigned int total_random_uses;
 
     unsigned int current_tick;
@@ -112,6 +112,7 @@ int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartm
 void ApplyNodeChanges(model_parameters_t* parameters);
 
 void InitializeModel(model_parameters_t* parameters);
+void FreeNodes(node_t* nodes, int count);
 int CopyModel(model_parameters_t* src, model_parameters_t* dest);
 void FreeModel(model_parameters_t* parameters);
 int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest);

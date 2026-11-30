@@ -114,6 +114,7 @@ gui_t *gui_create(void)
     gui->bg.a = 1.0f;
 
     gui->ctx = nk_sdl_init(gui->window, gui->renderer, nk_sdl_allocator());
+    gui->playback = playback_create(SDL_GetTicksNS());
     gui_setup_font(gui, font_scale);
     nk_input_begin(gui->ctx);
     return gui;
@@ -140,6 +141,16 @@ void gui_destroy(gui_t *gui)
     if (gui->window) {
         SDL_DestroyWindow(gui->window);
     }
+    if (gui->playback.checkpoint_count != 0)
+    {
+        for (int i = 0; i < gui->playback.checkpoint_count; i++)
+        {
+            FreeSnapshot(&gui->playback.checkpoints[i]);
+        }
+        FreeSnapshot(&gui->playback.frontier_snapshot);
+    }
+    free(gui->playback.checkpoints);
+    gui->playback.checkpoints = NULL;
     SDL_free(gui);
 }
 
@@ -165,6 +176,7 @@ int gui_handle_event(gui_t *gui, SDL_Event *event)
 void gui_frame(gui_t *gui)
 {
     nk_input_end(gui->ctx);
+    playback_update(gui->model_params, &gui->playback, SDL_GetTicksNS());
     gui_draw(gui);
 
     SDL_SetRenderDrawColorFloat(gui->renderer, gui->bg.r, gui->bg.g, gui->bg.b, gui->bg.a);

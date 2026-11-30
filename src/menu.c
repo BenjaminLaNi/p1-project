@@ -175,12 +175,13 @@ void parameters_menu(gui_t *gui)
             *gui->model_params = GenerateParameters(*config);
             InitializeModel(gui->model_params);
             graph_view_free(&simulation_menu_state);
+            playback_reset(gui->model_params, &gui->playback, SDL_GetTicksNS());
         }
     }
 
     if (gui->model_params && gui->model_params->snapshot.node_count > 0) {
         if (nk_button_label(ctx, "Step")) {
-            TimeTick(gui->model_params);
+            playback_advance_tick(gui->model_params, &gui->playback);
         }
         nk_layout_row_dynamic(ctx, 20, 1);
         nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->snapshot.current_tick);

@@ -8,6 +8,20 @@
 
 #include "helper.h"
 
+void playback_reset(model_parameters_t* parameters, playback_t* playback, uint64_t now_ns)
+{
+    for (int i = 0; i < playback->checkpoint_count; i++)
+    {
+        FreeSnapshot(&playback->checkpoints[i]);
+    }
+    FreeSnapshot(&playback->frontier_snapshot);
+    free(playback->checkpoints);
+    *playback = playback_create(now_ns);
+    CopySnapshot(&parameters->snapshot, &playback->checkpoints[0]);
+    CopySnapshot(&parameters->snapshot, &playback->frontier_snapshot);
+    playback->checkpoint_count++;
+}
+
 void playback_update(model_parameters_t* parameters, playback_t* playback, uint64_t now_ns)
 {
     if (!parameters || parameters->snapshot.node_count == 0)
@@ -16,7 +30,7 @@ void playback_update(model_parameters_t* parameters, playback_t* playback, uint6
         return;
     }
 
-    double delta = __max((now_ns - playback->last_ns) / 1e9, 0.f);
+    double delta = __max((now_ns - playback->last_ns) / 1e9, 0.f); // 1e9: nanosecond
     delta = __min(delta, 0.25f);
     playback->last_ns = now_ns;
     if (!playback->playing)
@@ -46,11 +60,32 @@ void playback_advance_tick(model_parameters_t* parameters, playback_t* playback)
         playback->frontier_tick++;
     }
     playback->view_tick++;
-    if (playback->last_checkpoint_tick < playback->view_tick && __max(playback->frontier_tick/MAX_SNAPSHOTS, 1) == playback->view_tick)
+    int stride = __max(playback->frontier_tick/MAX_SNAPSHOTS, 1);
+    if (
+        playback->view_tick % stride == 0 && playback->last_checkpoint_tick < playback->view_tick)
     {
-        CopySnapshot(&parameters->snapshot, &playback->checkpoints[playback->checkpoint_count++]);
-        playback->last_checkpoint_tick = playback->view_tick;
+        if (playback->checkpoint_count == MAX_SNAPSHOTS && stride > playback->stride)
+        {
+            for (int i = 1; i < playback->checkpoint_count; i += 2)
+                FreeSnapshot(&playback->checkpoints[i]);
+            int j = 1;
+            for (int i = 2; i < playback->checkpoint_count; i += 2)
+            {
+                playback->checkpoints[j++] = playback->checkpoints[i];
+                playback->checkpoints[i].node_array = NULL;
+                playback->checkpoints[i].edge_array = NULL;
+                playback->checkpoints[i].node_changes_array = NULL;
+            }
+            playback->checkpoint_count = j;
+            playback->last_checkpoint_tick = playback->checkpoints[j - 1].current_tick;
+        }
+        if (playback->checkpoint_count < MAX_SNAPSHOTS)
+        {
+            CopySnapshot(&parameters->snapshot, &playback->checkpoints[playback->checkpoint_count++]);
+            playback->last_checkpoint_tick = playback->view_tick;
+        }
     }
+    playback->stride = stride;
 }
 
 int playback_seek(playback_t* playback, int tick)
@@ -73,14 +108,19 @@ int playback_seek(playback_t* playback, int tick)
 
 int playback_restore_snapshot(model_parameters_t* live, playback_t* playback, int tick)
 {
+    if (tick == playback->frontier_tick)
+    {
+        return RestoreSnapshot(live, &playback->frontier_snapshot);
+    }
     int index = playback_seek(playback, tick);
     if (index == -1)
         return 0;
     model_parameters_t tmp;
     memset(&tmp, 0, sizeof(tmp));
     tmp.config = live->config;
-    CopySnapshot(&playback->checkpoints[index], &tmp.snapshot);
-    if (tmp.snapshot.current_tick != tick)
+    if (!CopySnapshot(&playback->checkpoints[index], &tmp.snapshot))
+        return 0;
+    if (tmp.snapshot.current_tick < tick)
     {
         int n = tick - tmp.snapshot.current_tick;
         RunTicks(&tmp, n);
@@ -93,5 +133,6 @@ int playback_restore_snapshot(model_parameters_t* live, playback_t* playback, in
     tmp.snapshot.edge_array = NULL;
     tmp.snapshot.node_changes_array = NULL;
     FreeSnapshot(&tmp.snapshot);
+    set_random_seed(live->snapshot.rng_state);
     return 1;
 }

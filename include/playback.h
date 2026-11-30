@@ -25,9 +25,11 @@ typedef struct
     int last_checkpoint_tick;
     // frontier, noun (/frʌnˈtɪər/): fig. A frontier is also a border between what is known and what is not known
     int frontier_tick;
+    int stride;
 } playback_t;
 
 
+void playback_reset(model_parameters_t* parameters, playback_t* playback, uint64_t now_ns);
 void playback_update(model_parameters_t* parameters, playback_t* playback, uint64_t now_ns);
 void playback_advance_tick(model_parameters_t* parameters, playback_t* playback);
 /**
@@ -48,8 +50,9 @@ extern inline playback_t playback_create(uint64_t now_ns)
         .last_checkpoint_tick = 0,
         .frontier_tick = 0,
         .accumulator = 0,
+        .stride = 1,
         .last_ns = now_ns,
-        .checkpoints = malloc(MAX_SNAPSHOTS * sizeof(model_snapshot_t))
+        .checkpoints = calloc(MAX_SNAPSHOTS, sizeof(model_snapshot_t))
     };
     return p;
 }
