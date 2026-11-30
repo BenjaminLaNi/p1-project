@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "helper.h"
+
 graph_menu_t simulation_menu_state;
 
 typedef struct
@@ -123,8 +125,94 @@ void simulation_menu(gui_t *gui)
 void controls_menu(struct gui* gui)
 {
     struct nk_context* ctx = gui->ctx;
-    nk_layout_row_dynamic(ctx, 22, 1);
-    nk_label(ctx, "I am controls", NK_TEXT_CENTERED);
+    playback_t* pb = &gui->playback;
+    int model_initialized = gui->model_params && gui->model_params->snapshot.node_count > 0;
+    // Timeline Row
+    nk_layout_row_dynamic(ctx, 32, 1);
+    struct nk_rect bar;
+    if (nk_widget(&bar, ctx) != NK_WIDGET_INVALID)
+    {
+        struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+        const struct nk_input *in = &ctx->input;
+        int frontier = pb->frontier_tick;
+        float denom = (float)(frontier > 0 ? frontier : 1);
+        float play_x = bar.x + (pb->view_tick / denom) * bar.w;
+
+        // Empty bar
+        nk_fill_rect(canvas, bar, 2.0f, nk_rgb(40, 40, 48));
+        if (frontier > 0)
+        {
+            struct nk_rect filled = bar;
+            filled.w = play_x - bar.x;
+            nk_fill_rect(canvas, filled, 2.0f, nk_rgb(70, 110, 160));
+        }
+        nk_stroke_line(canvas, play_x, bar.y, play_x, bar.y + bar.h, 2.0f, nk_rgb(240, 240, 240));
+
+        if (model_initialized && nk_input_has_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, bar, nk_true))
+        {
+            float p = clamp((in->mouse.pos.x - bar.x) / bar.w, 0.f, 1.f);
+            int tick = (int)(p * (float)frontier + 0.5f); // +0.5f to round correctly
+            if (tick != pb->view_tick)
+            {
+                playback_restore_snapshot(gui->model_params, pb, tick);
+                pb->view_tick = tick;
+            }
+        }
+    }
+
+    // Controls Row
+    if (!model_initialized)
+        nk_widget_disable_begin(ctx);
+
+    nk_layout_row_begin(ctx, NK_DYNAMIC, 28, 6);
+
+    nk_layout_row_push(ctx, 0.03f);
+    if (nk_widget_is_hovered(ctx))
+        nk_tooltip(ctx, model_initialized ? "Step Back" : "Initialize Model First...");
+    if (model_initialized && pb->view_tick == 0)
+        nk_widget_disable_begin(ctx);
+    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT))
+    {
+        playback_restore_snapshot(gui->model_params, pb, pb->view_tick - 1);
+        pb->view_tick = pb->view_tick - 1;
+    }
+    if (model_initialized && pb->view_tick == 0)
+        nk_widget_disable_end(ctx);
+
+    if (model_initialized && pb->finished && pb->view_tick == pb->frontier_tick)
+        nk_widget_disable_begin(ctx);
+
+    nk_layout_row_push(ctx, 0.03f);
+    if (nk_widget_is_hovered(ctx))
+        nk_tooltip(ctx, model_initialized ? pb->playing ? "Pause" : "Play" : "Initialize Model First...");
+    if (pb->playing ? nk_button_label(ctx, "||") : nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT))
+    {
+        pb->playing = !pb->playing;
+    }
+
+    nk_layout_row_push(ctx, 0.03f);
+    if (nk_widget_is_hovered(ctx))
+        nk_tooltip(ctx, model_initialized ? "Step Forward" : "Initialize Model First...");
+    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT))
+    {
+        playback_advance_tick(gui->model_params, pb);
+    }
+
+    if (model_initialized && pb->finished && pb->view_tick == pb->frontier_tick)
+        nk_widget_disable_end(ctx);
+
+    nk_layout_row_push(ctx, 0.29f);
+    nk_label(ctx, "Speed", NK_TEXT_RIGHT);
+
+    nk_layout_row_push(ctx, 0.42f);
+    config_property(ctx, "Ticks/s", &pb->ticks_per_second, 1, 60, 1);
+
+    nk_layout_row_push(ctx, 0.20f);
+    nk_labelf(ctx, NK_TEXT_RIGHT, "Tick %d/%d", pb->view_tick, pb->frontier_tick);
+    nk_layout_row_end(ctx);
+
+    if (!model_initialized)
+        nk_widget_disable_end(ctx);
 }
 
 void parameters_menu(gui_t *gui)

@@ -19,6 +19,7 @@ const char* compartment_names[] = {
 model_parameters_t GenerateParameters(model_config_t config) {
     model_parameters_t parameters;
     model_stats_t stats;
+    stats.eradicated_tick = -1;
     stats.infected_count = 0;
     stats.recovered_count = 0;
     stats.edge_attempts = 0;

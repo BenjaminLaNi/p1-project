@@ -43,7 +43,7 @@ static void gui_draw(gui_t *gui)
 {
     struct nk_context *ctx = gui->ctx;
 
-    if (nk_begin(ctx, "Simulation", nk_rect(25, 25, 915, 665),
+    if (nk_begin(ctx, "Simulation", nk_rect(25, 25, 915, 625),
                  NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE))
     {
@@ -59,7 +59,7 @@ static void gui_draw(gui_t *gui)
     }
     nk_end(ctx);
 
-    if (nk_begin(ctx, "Simulation Controls", nk_rect(25, 700, 915, 75),NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
+    if (nk_begin(ctx, "Simulation Controls", nk_rect(25, 660, 915, 115),NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE))
     {
         controls_menu(gui);

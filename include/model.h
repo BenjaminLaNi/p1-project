@@ -34,6 +34,7 @@ typedef struct {
 } edge_t;
 
 typedef struct {
+    int eradicated_tick;
     unsigned int susceptible_count;
     unsigned int infected_count;
     unsigned int recovered_count;

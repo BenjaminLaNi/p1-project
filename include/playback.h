@@ -26,6 +26,7 @@ typedef struct
     // frontier, noun (/frʌnˈtɪər/): fig. A frontier is also a border between what is known and what is not known
     int frontier_tick;
     int stride;
+    int finished;
 } playback_t;
 
 
@@ -51,6 +52,7 @@ static inline playback_t playback_create(uint64_t now_ns)
         .frontier_tick = 0,
         .accumulator = 0,
         .stride = 1,
+        .finished = 0,
         .last_ns = now_ns,
         .checkpoints = calloc(MAX_SNAPSHOTS, sizeof(model_snapshot_t))
     };

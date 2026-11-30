@@ -41,7 +41,15 @@ void playback_update(model_parameters_t* parameters, playback_t* playback, uint6
     playback->accumulator -= (double)n;
     for (int t = 0; t < n; t++)
     {
-        playback_advance_tick(parameters, playback);
+        if (parameters->snapshot.model_stats.infected_count > 0)
+            playback_advance_tick(parameters, playback);
+        else
+        {
+            playback->playing = 0;
+            playback->finished = 1;
+            parameters->snapshot.model_stats.eradicated_tick = parameters->snapshot.current_tick;
+            break;
+        }
     }
 }
 
