@@ -101,15 +101,15 @@ void simulation_menu(gui_t *gui)
         for (int i = 0; i < gui->model_params->snapshot.edge_count; i++)
         {
             edge_t* edge = &gui->model_params->snapshot.edge_array[i];
-            struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu->scrolling);
-            struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu->scrolling);
+            struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu);
+            struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu);
             nk_stroke_line(canvas, start.x, start.y, end.x, end.y, 1.0f, nk_rgb(100, 100, 100));
         }
         // Nodes
         for (int i = 0; i < gui->model_params->snapshot.node_count; i++)
         {
             node_t* node = &gui->model_params->snapshot.node_array[i];
-            struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu->scrolling);
+            struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu);
             float r = menu->node_radius;
             if (menu->zoom_radius_effect)
                 r *= menu->zoom;
