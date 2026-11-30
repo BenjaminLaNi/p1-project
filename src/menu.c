@@ -50,6 +50,16 @@ static void config_property(struct nk_context *ctx, const char *name, unsigned i
     *value = (unsigned int)tmp;
 }
 
+static void config_property_float(struct nk_context *ctx, const char *name, float *value, float min, float max, float step)
+{
+    float tmp = (float)*value;
+    nk_property_float(ctx, name, min, &tmp, max, step, 1.0f);
+    if (tmp < min) {
+        tmp = min;
+    }
+    *value = (float)tmp;
+}
+
 static void config_probability(struct nk_context *ctx, const char *name, unsigned int *value)
 {
     float tmp = (float)*value / (float)RANDOM_FACTOR;
@@ -143,6 +153,9 @@ void parameters_menu(gui_t *gui)
     config_probability(ctx, "Edge loss", &config->edge_loss_probability);
     config_property(ctx, "Min edges", &config->min_edges, 0, 40, 1);
     config_property(ctx, "Max edges", &config->max_edges, 1, 40, 1);
+
+    nk_label(ctx, "Visualization", NK_TEXT_LEFT);
+    config_property_float(ctx, "Node Radius", &simulation_menu_state.node_radius, 1.0f, 12.f, 1.0f);
 
     if (config->patient_zero_count > config->population_count) {
         config->patient_zero_count = config->population_count;
