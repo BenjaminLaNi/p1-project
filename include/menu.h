@@ -8,6 +8,7 @@
 #define ZOOM_MIN 0.1f
 #define ZOOM_MAX 32.0f
 #define PAN_PADDING 0.0f
+#define CIRCLE_SEGMENTS 12
 
 struct gui;
 typedef struct
@@ -32,26 +33,35 @@ typedef struct
 
 typedef struct
 {
+    struct nk_rect node_bounds;
+    struct nk_rect tex_world;
+    struct nk_color node_colors[3];
+    struct nk_vec2* node_positions;
+    SDL_Texture* tex;
+    struct nk_vec2 pan;
+    float node_radius;
+    float zoom;
     int initialized;
     int node_count;
-    struct nk_vec2* node_positions;
-    struct nk_rect node_bounds;
-    float node_radius;
-    struct nk_color node_colors[3];
-    struct nk_vec2 pan;
-    float zoom;
+    unsigned last_tick;
     nk_bool is_panning;
     nk_bool zoom_radius_effect;
+    nk_bool should_rebuild_texture;
 } graph_menu_t;
 extern graph_menu_t simulation_menu_state;
 
 struct nk_vec2 to_screen(struct nk_context* ctx, struct nk_vec2 world, const graph_menu_t* menu);
 struct nk_vec2 to_world(struct nk_context* ctx, struct nk_vec2 screen, const graph_menu_t* menu);
+struct nk_vec2 world_to_tex(struct nk_vec2 world, const graph_menu_t* menu);
+
+SDL_FColor nk_color_to_sdl(struct nk_color from);
+void sdl_draw_filled_circle(SDL_Renderer* renderer, float center_x, float center_y, float radius, SDL_FColor color, int segments);
 
 void simulation_menu(struct gui *gui);
 void parameters_menu(struct gui *gui);
 void controls_menu(struct gui *gui);
 void initialize_simulation_state();
+void build_simulation_texture(struct gui* gui, struct nk_rect total_space);
 void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct nk_rect area);
 void graph_view_free(graph_menu_t* menu);
 #endif //P1_PROJECT_MENU_H
