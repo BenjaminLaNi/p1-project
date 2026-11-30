@@ -103,7 +103,7 @@ void simulation_menu(gui_t *gui)
             edge_t* edge = &gui->model_params->snapshot.edge_array[i];
             struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu);
             struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu);
-            nk_stroke_line(canvas, start.x, start.y, end.x, end.y, 1.0f, nk_rgb(100, 100, 100));
+            nk_stroke_line(canvas, start.x, start.y, end.x, end.y, menu->zoom_radius_effect ? __max(1.0f, menu->zoom) : 1.0f, nk_rgb(100, 100, 100));
         }
         // Nodes
         for (int i = 0; i < gui->model_params->snapshot.node_count; i++)
