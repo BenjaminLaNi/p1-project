@@ -298,7 +298,10 @@ void parameters_menu(gui_t *gui)
     config_property(ctx, "Max edges", &config->max_edges, 1, 40, 1);
 
     nk_label(ctx, "Visualization", NK_TEXT_LEFT);
+    float old_radius = simulation_menu_state.node_radius;
     config_property_float(ctx, "Node Radius", &simulation_menu_state.node_radius, 1.0f, 12.f, 1.0f);
+    if (simulation_menu_state.node_radius != old_radius)
+        simulation_menu_state.should_rebuild_texture = nk_true;
 
     if (config->patient_zero_count > config->population_count) {
         config->patient_zero_count = config->population_count;
