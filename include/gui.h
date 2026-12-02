@@ -17,6 +17,7 @@ typedef struct gui {
     struct nk_context *ctx;
     model_parameters_t *model_params;
     playback_t playback;
+    float pinch_scale;
     enum nk_anti_aliasing aa;
 } gui_t;
 

@@ -165,13 +165,22 @@ void simulation_menu(gui_t *gui)
             (bottom + PAN_PADDING) * menu->zoom);
         menu->should_rebuild_texture = nk_true;
     }
+    float zoom_factor = 1.0f;
+    if (gui->pinch_scale != 1.0f)
+    {
+        zoom_factor *= gui->pinch_scale;
+        gui->pinch_scale = 1.0f;
+    }
     if (!nk_input_is_mouse_hovering_rect(in, total_space))
         return;
     if (in->mouse.scroll_delta.y != 0)
     {
+        zoom_factor *= powf(1.1f, in->mouse.scroll_delta.y);
+    }
+    if (zoom_factor != 1.0f)
+    {
         struct nk_vec2 world = to_world(ctx, in->mouse.pos, menu);
-        float new_zoom = clamp(menu->zoom * powf(1.1f, in->mouse.scroll_delta.y), ZOOM_MIN, ZOOM_MAX);
-        menu->zoom = new_zoom;
+        menu->zoom = clamp(menu->zoom * zoom_factor, ZOOM_MIN, ZOOM_MAX);
         struct nk_vec2 anchor = nk_layout_space_to_local(ctx, in->mouse.pos);
         menu->pan = nk_vec2(world.x * menu->zoom - anchor.x, world.y * menu->zoom - anchor.y);
         menu->should_rebuild_texture = nk_true;

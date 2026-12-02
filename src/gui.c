@@ -113,6 +113,8 @@ gui_t *gui_create(void)
     gui->bg.b = 0.24f;
     gui->bg.a = 1.0f;
 
+    gui->pinch_scale = 1.0f;
+
     gui->ctx = nk_sdl_init(gui->window, gui->renderer, nk_sdl_allocator());
     gui->playback = playback_create(SDL_GetTicksNS());
     gui_setup_font(gui, font_scale);
@@ -157,15 +159,19 @@ void gui_destroy(gui_t *gui)
 int gui_handle_event(gui_t *gui, SDL_Event *event)
 {
     switch (event->type) {
-        case SDL_EVENT_QUIT:
+    case SDL_EVENT_QUIT:
+        return 0;
+    case SDL_EVENT_KEY_DOWN:
+        if (event->key.key == SDLK_Q && (event->key.mod & SDL_KMOD_CTRL)) {
             return 0;
-        case SDL_EVENT_KEY_DOWN:
-            if (event->key.key == SDLK_Q && (event->key.mod & SDL_KMOD_CTRL)) {
-                return 0;
-            }
-            break;
-        default:
-            break;
+        }
+        break;
+    case SDL_EVENT_PINCH_UPDATE:
+        if (event->pinch.scale > 0.f)
+            gui->pinch_scale *= event->pinch.scale;
+        break;
+    default:
+        break;
     }
 
     SDL_ConvertEventToRenderCoordinates(gui->renderer, event);
