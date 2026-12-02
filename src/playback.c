@@ -37,7 +37,7 @@ void playback_update(model_parameters_t* parameters, playback_t* playback, uint6
 
     playback->accumulator += delta * (double)playback->ticks_per_second;
 
-    int n = __min((int)playback->accumulator, MAX_TICKS_PER_FRAME);
+    int n = min((int)playback->accumulator, MAX_TICKS_PER_FRAME);
     playback->accumulator -= (double)n;
     for (int t = 0; t < n; t++)
     {
@@ -73,7 +73,7 @@ void playback_advance_tick(model_parameters_t* parameters, playback_t* playback)
             parameters->snapshot.model_stats.eradicated_tick = playback->frontier_tick;
         }
     }
-    int stride = __max(playback->frontier_tick/MAX_SNAPSHOTS, 1);
+    int stride = max(playback->frontier_tick/MAX_SNAPSHOTS, 1);
     if (
         playback->view_tick % stride == 0 && playback->last_checkpoint_tick < playback->view_tick)
     {
