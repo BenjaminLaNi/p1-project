@@ -214,6 +214,7 @@ void controls_menu(struct gui* gui)
             {
                 playback_restore_snapshot(gui->model_params, pb, tick);
                 pb->view_tick = tick;
+                simulation_menu_state.should_rebuild_texture = nk_true;
             }
         }
     }
@@ -238,6 +239,7 @@ void controls_menu(struct gui* gui)
     if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT))
     {
         playback_restore_snapshot(gui->model_params, pb, pb->view_tick - 1);
+        simulation_menu_state.should_rebuild_texture = nk_true;
     }
     if (model_initialized && tick == 0)
         nk_widget_disable_end(ctx);
@@ -257,6 +259,7 @@ void controls_menu(struct gui* gui)
     if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT))
     {
         playback_advance_tick(gui->model_params, pb);
+        simulation_menu_state.should_rebuild_texture = nk_true;
     }
 
     if (model_initialized && pb->finished && tick == pb->frontier_tick)
