@@ -100,6 +100,7 @@ int RemoveReferenceEdge(node_t* node, int edge_index);
 ** @deprecated Use node->edge_count instead
 */
 int EdgesCount(model_parameters_t* parameters, node_t* node);
+int EdgeExists(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 
 int RandomProbability(model_parameters_t* parameters);
 int RandomInt(model_parameters_t* parameters, int min, int max);

@@ -167,6 +167,17 @@ int EdgesCount(model_parameters_t* parameters, node_t* node) {
     return count;
 }
 
+int EdgeExists(model_parameters_t* parameters, node_t* node_a, node_t* node_b)
+{
+    for (int i = 0; i < node_a->edge_count; i++)
+    {
+        edge_t edge = parameters->snapshot.edge_array[node_a->edges[i]];
+        if (edge.node_a == node_b || edge.node_b == node_b)
+            return 1;
+    }
+    return 0;
+}
+
 int RandomProbability(model_parameters_t* parameters) {
     return RandomInt(parameters, 0, PROBABILITY_FACTOR);
 }
@@ -315,24 +326,88 @@ void InitializeModel(model_parameters_t* parameters) {
     parameters->snapshot.node_changes_array = malloc(sizeof(node_t)*parameters->snapshot.node_count);
     memcpy(parameters->snapshot.node_changes_array, parameters->snapshot.node_array, sizeof(node_t)*parameters->snapshot.node_count);
 
-    for (int node_id = 0; node_id < (int)parameters->snapshot.node_count; node_id++) {
-        node_t* node = &parameters->snapshot.node_array[node_id];
-        if (node->edge_count >= (int)parameters->config.max_edges)
-            continue;
+    int *target_degree = malloc(parameters->snapshot.node_count * sizeof(int));
+    int total_stubs = 0;
+    int extra_edges = parameters->config.max_edges - parameters->config.min_edges;
+    for (int i = 0; i < parameters->snapshot.node_count; i++)
+    {
+        target_degree[i] = parameters->config.min_edges;
+        for (int j = 0; j < extra_edges; j++)
+        {
+            if (RandomProbability(parameters) < parameters->config.initial_edge_probability)
+                target_degree[i] += 1;
+        }
+        total_stubs += target_degree[i];
+    }
 
-        for (int other_id = node_id + 1; other_id < (int)parameters->snapshot.node_count; other_id++) {
-            if (node->edge_count >= (int)parameters->config.max_edges)
-                break;
-
-            node_t* other = &parameters->snapshot.node_array[other_id];
-            if (other->edge_count >= (int)parameters->config.max_edges)
-                continue;
-
-            if (RandomProbability(parameters) < (int)parameters->config.initial_edge_probability) {
-                AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node, other));
-            }
+    // Fix odd stubs
+    if (total_stubs % 2 == 1)
+    {
+        int* d = &target_degree[RandomInt(parameters, 0, parameters->snapshot.node_count)];
+        if (*d == parameters->config.max_edges)
+        {
+            (*d)--;
+            total_stubs--;
+        }
+        else
+        {
+            (*d)++;
+            total_stubs++;
         }
     }
+
+    // Stubs
+    int* stubs = malloc(total_stubs * sizeof(int));
+    int s = 0;
+    for (int i = 0; i < parameters->snapshot.node_count; i++)
+    {
+        for (int j = 0; j < target_degree[i]; j++)
+        {
+            stubs[s++] = i;
+        }
+    }
+    // Shuffle
+    for (int i = total_stubs - 1; i > 0; i--)
+    {
+        int j = RandomInt(parameters, 0, i + 1);
+        int tmp = stubs[i];
+        stubs[i] = stubs[j];
+        stubs[j] = tmp;
+    }
+
+    // Create the edges
+    for (int i = 0; i + 1 < total_stubs; i += 2)
+    {
+        node_t* node_a = &parameters->snapshot.node_array[stubs[i]];
+        node_t* node_b = &parameters->snapshot.node_array[stubs[i + 1]];
+        if (node_a == node_b)
+            continue;
+        if (node_a->edge_count >= parameters->config.max_edges || node_b->edge_count >= parameters->config.max_edges)
+            continue;
+        if (EdgeExists(parameters, node_a, node_b))
+            continue;
+        AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node_a, node_b));
+    }
+
+    // Guarantee Minimum Edges
+    for (int i = 0; i < parameters->snapshot.node_count; i++)
+    {
+        node_t* node = &parameters->snapshot.node_array[i];
+        int guard = 0; // Use a loop guard to stop looping if randomness isn't on our side.
+        while (node->edge_count < parameters->config.min_edges && guard++ < parameters->snapshot.node_count * 4)
+        {
+            int j = RandomInt(parameters, 0, parameters->snapshot.node_count);
+            if (j == i)
+                continue;
+            node_t* other = &parameters->snapshot.node_array[j];
+            if (other->edge_count >= parameters->config.max_edges)
+                continue;
+            if (EdgeExists(parameters, node, other))
+                continue;
+            AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node, other));
+        }
+    }
+
     parameters->snapshot.rng_state = get_random_seed();
 }
 
