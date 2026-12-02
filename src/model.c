@@ -407,6 +407,8 @@ void InitializeModel(model_parameters_t* parameters) {
             AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node, other));
         }
     }
+    free(target_degree);
+    free(stubs);
 
     parameters->snapshot.rng_state = get_random_seed();
 }
