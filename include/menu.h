@@ -9,6 +9,7 @@
 #define ZOOM_MAX 32.0f
 #define PAN_PADDING 0.0f
 #define CIRCLE_SEGMENTS 12
+#define TEXTURE_SCALE 2.0f
 
 struct gui;
 typedef struct
@@ -55,6 +56,7 @@ struct nk_vec2 to_world(struct nk_context* ctx, struct nk_vec2 screen, const gra
 struct nk_vec2 world_to_tex(struct nk_vec2 world, const graph_menu_t* menu);
 
 SDL_FColor nk_color_to_sdl(struct nk_color from);
+void sdl_draw_line(SDL_Renderer* renderer, float x1, float y1, float x2, float y2, float thickness, SDL_FColor color);
 void sdl_draw_filled_circle(SDL_Renderer* renderer, float center_x, float center_y, float radius, SDL_FColor color, int segments);
 
 void simulation_menu(struct gui *gui);

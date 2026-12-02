@@ -94,7 +94,7 @@ void simulation_menu(gui_t *gui)
         return;
     }
 
-    if (menu->tex && (menu->tex->h != (int)total_space.h || menu->tex->h != (int)total_space.w))
+    if (menu->tex && (menu->tex->h != (int)(TEXTURE_SCALE * total_space.h) || menu->tex->w != (int)(TEXTURE_SCALE * total_space.w)))
     {
         SDL_DestroyTexture(menu->tex);
         menu->tex = NULL;
@@ -107,8 +107,9 @@ void simulation_menu(gui_t *gui)
     if (menu->tex == NULL)
     {
         menu->tex = SDL_CreateTexture(gui->renderer, SDL_PIXELFORMAT_RGBA32,
-            SDL_TEXTUREACCESS_TARGET, (int)total_space.w, (int)total_space.h);
+            SDL_TEXTUREACCESS_TARGET,  (int)(TEXTURE_SCALE * total_space.w), (int)(TEXTURE_SCALE * total_space.h));
         SDL_SetTextureBlendMode(menu->tex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(menu->tex, SDL_SCALEMODE_LINEAR);
         menu->should_rebuild_texture = nk_true;
     }
 
@@ -377,14 +378,42 @@ struct nk_vec2 to_world(struct nk_context* ctx, struct nk_vec2 screen, const gra
 
 struct nk_vec2 world_to_tex(struct nk_vec2 world, const graph_menu_t* menu)
 {
-    return nk_vec2(world.x * menu->zoom - menu->pan.x,
-    world.y * menu->zoom - menu->pan.y);
+    return nk_vec2((world.x * menu->zoom - menu->pan.x) * TEXTURE_SCALE,
+    (world.y * menu->zoom - menu->pan.y) * TEXTURE_SCALE);
 }
 
 SDL_FColor nk_color_to_sdl(const struct nk_color from)
 {
     return (SDL_FColor){.r = (float)from.r / 255.f, .g = (float)from.g / 255.f,
         .b = (float)from.b / 255.f, .a = (float)from.a / 255.f};
+}
+
+void sdl_draw_line(SDL_Renderer* renderer, float x1, float y1, float x2, float y2, float thickness, SDL_FColor color)
+{
+    float dx = x2 - x1;
+    float dy = y2 - y1;
+    float len = SDL_sqrtf(dx * dx + dy * dy);
+    if (len < 1e-4f || thickness <= 0.f)
+        return;
+
+    float hx = -dy / len * (thickness * 0.5f);
+    float hy = dx / len * (thickness * 0.5f);
+
+    SDL_Vertex verts[4];
+    SDL_FPoint corners[] = {
+        {.x = x1 + hx, .y = y1 + hy},
+        {.x = x1 - hx, .y = y1 - hy},
+        {.x = x2 - hx, .y = y2 - hy},
+        {.x = x2 + hx, .y = y2 + hy}
+    };
+    for (int i = 0; i < 4; i++)
+    {
+        verts[i].position = corners[i];
+        verts[i].color = color;
+        verts[i].tex_coord = (SDL_FPoint){.x = 0.f, .y = 0.f};
+    }
+    int indices[] = { 0, 1, 2, 0, 2, 3};
+    SDL_RenderGeometry(renderer, NULL, verts, 4, indices, 6);
 }
 
 void sdl_draw_filled_circle(SDL_Renderer* renderer, float center_x, float center_y, float radius, SDL_FColor color, int segments)
@@ -417,6 +446,10 @@ void sdl_draw_filled_circle(SDL_Renderer* renderer, float center_x, float center
 void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
 {
     struct nk_context *ctx = gui->ctx;
+    float font_scale = SDL_GetWindowDisplayScale(gui->window);
+    if (font_scale <= 0.0f) {
+        font_scale = 1.0f;
+    }
     graph_menu_t* menu = &simulation_menu_state;
     SDL_Texture* tex = menu->tex;
 
@@ -432,8 +465,9 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         edge_t* edge = &gui->model_params->snapshot.edge_array[i];
         struct nk_vec2 start = world_to_tex(menu->node_positions[edge->node_a->id], menu);
         struct nk_vec2 end = world_to_tex(menu->node_positions[edge->node_b->id], menu);
-        SDL_SetRenderDrawColor(gui->renderer, 100, 100, 100, 255);
-        SDL_RenderLine(gui->renderer, start.x, start.y, end.x, end.y);
+        float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
+        SDL_FColor color = nk_color_to_sdl(nk_rgb(100, 100, 100));
+        sdl_draw_line(gui->renderer, start.x, start.y, end.x, end.y, thickness, color);
     }
 
     // Nodes
@@ -444,14 +478,12 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         float r = menu->node_radius;
         if (menu->zoom_radius_effect)
             r *= menu->zoom;
+        r *= TEXTURE_SCALE;
         SDL_FColor col = nk_color_to_sdl(menu->node_colors[node->compartment]);
         sdl_draw_filled_circle(gui->renderer, center.x, center.y, r, col, CIRCLE_SEGMENTS);
     }
 
-    float font_scale = SDL_GetWindowDisplayScale(gui->window);
-    if (font_scale <= 0.0f) {
-        font_scale = 1.0f;
-    }
+
     SDL_SetRenderScale(gui->renderer, font_scale, font_scale);
     SDL_SetRenderTarget(gui->renderer, NULL);
 }
