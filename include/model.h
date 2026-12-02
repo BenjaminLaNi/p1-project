@@ -6,7 +6,7 @@
 #define P1_PROJECT_MODEL_H
 #include "random.h"
 #include <stddef.h>
-#define RANDOM_FACTOR 1000
+#define PROBABILITY_FACTOR 1000
 
 typedef enum {
     Susceptible = 0,
@@ -101,7 +101,8 @@ int RemoveReferenceEdge(node_t* node, int edge_index);
 */
 int EdgesCount(model_parameters_t* parameters, node_t* node);
 
-int RandomInt(model_parameters_t* parameters);
+int RandomProbability(model_parameters_t* parameters);
+int RandomInt(model_parameters_t* parameters, int min, int max);
 
 unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge);
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);

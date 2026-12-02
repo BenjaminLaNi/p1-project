@@ -167,10 +167,14 @@ int EdgesCount(model_parameters_t* parameters, node_t* node) {
     return count;
 }
 
-int RandomInt(model_parameters_t* parameters) {
+int RandomProbability(model_parameters_t* parameters) {
+    return RandomInt(parameters, 0, PROBABILITY_FACTOR);
+}
+
+int RandomInt(model_parameters_t* parameters, int min, int max) {
     set_random_seed(parameters->snapshot.rng_state);
     parameters->snapshot.total_random_uses++;
-    int r = generate_random() % RANDOM_FACTOR;
+    int r = generate_random() % (max - min) + min;
     parameters->snapshot.rng_state = get_random_seed();
     return r;
 }
@@ -191,7 +195,7 @@ unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {
     if (node_a->edge_count >= parameters->config.max_edges || node_b->edge_count <= parameters->config.max_edges)
         return -1;
-    int rng = RandomInt(parameters);
+    int rng = RandomProbability(parameters);
     if (rng < parameters->config.edge_gain_probability)
     {
         int id = parameters->snapshot.all_edge_count++;
@@ -220,7 +224,7 @@ void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
         susceptible_node = edge->node_a;
     }
 
-    int rng = RandomInt(parameters);
+    int rng = RandomProbability(parameters);
     if (rng < CalculateTransmissionProbability(parameters, edge))
     {
         if (!ChangeNodeCompartment(parameters, susceptible_node, Infected))
@@ -235,7 +239,7 @@ void NodeTick(model_parameters_t* parameters, node_t* node) {
      {
          return;
      }
-    int rng = RandomInt(parameters);
+    int rng = RandomProbability(parameters);
     if (rng < CalculateRecoveryProbability(parameters, node))
     {
         if (!ChangeNodeCompartment(parameters, node, Recovered))
@@ -297,7 +301,7 @@ void InitializeModel(model_parameters_t* parameters) {
     int infected_count = 0;
     while (infected_count < parameters->config.patient_zero_count)
     {
-        int index = RandomInt(parameters) % parameters->config.population_count;
+        int index = RandomInt(parameters, 0, parameters->config.population_count);
         if (parameters->snapshot.node_array[index].compartment != Infected)
         {
             parameters->snapshot.node_array[index].compartment = Infected;
@@ -324,7 +328,7 @@ void InitializeModel(model_parameters_t* parameters) {
             if (other->edge_count >= (int)parameters->config.max_edges)
                 continue;
 
-            if (RandomInt(parameters) < (int)parameters->config.initial_edge_probability) {
+            if (RandomProbability(parameters) < (int)parameters->config.initial_edge_probability) {
                 AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node, other));
             }
         }

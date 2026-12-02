@@ -66,7 +66,7 @@ static void config_property_float(struct nk_context *ctx, const char *name, floa
 
 static void config_probability(struct nk_context *ctx, const char *name, unsigned int *value)
 {
-    float tmp = (float)*value / (float)RANDOM_FACTOR;
+    float tmp = (float)*value / (float)PROBABILITY_FACTOR;
     nk_property_float(ctx, name, 0.0f, &tmp, 1.0f, 0.01f, 0.005f);
     if (tmp < 0.0f) {
         tmp = 0.0f;
@@ -74,7 +74,7 @@ static void config_probability(struct nk_context *ctx, const char *name, unsigne
     if (tmp > 1.0f) {
         tmp = 1.0f;
     }
-    *value = (unsigned int)(tmp * (float)RANDOM_FACTOR + 0.5f);
+    *value = (unsigned int)(tmp * (float)PROBABILITY_FACTOR + 0.5f);
 }
 
 void simulation_menu(gui_t *gui)
