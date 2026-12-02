@@ -63,6 +63,7 @@ static void config_property_float(struct nk_context *ctx, const char *name, floa
     *value = (float)tmp;
 }
 
+
 static void config_probability(struct nk_context *ctx, const char *name, unsigned int *value)
 {
     float tmp = (float)*value / (float)RANDOM_FACTOR;
@@ -85,6 +86,7 @@ void simulation_menu(gui_t *gui)
     struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
     struct nk_rect total_space = nk_window_get_content_region(ctx);
 
+
     if (gui->model_params == NULL || gui->model_params->snapshot.node_count == 0)
     {
         nk_layout_row_dynamic(ctx, total_space.h, 1);
@@ -92,30 +94,42 @@ void simulation_menu(gui_t *gui)
         return;
     }
 
+    if (menu->tex && (menu->tex->h != (int)(TEXTURE_SCALE * total_space.h) || menu->tex->w != (int)(TEXTURE_SCALE * total_space.w)))
+    {
+        SDL_DestroyTexture(menu->tex);
+        menu->tex = NULL;
+    }
+
+    if (menu->node_positions == NULL || menu->node_count != (int)gui->model_params->snapshot.node_count) {
+        graph_view_build(menu, gui->model_params, total_space);
+    }
+
+    if (menu->tex == NULL)
+    {
+        menu->tex = SDL_CreateTexture(gui->renderer, SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_TARGET,  (int)(TEXTURE_SCALE * total_space.w), (int)(TEXTURE_SCALE * total_space.h));
+        SDL_SetTextureBlendMode(menu->tex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(menu->tex, SDL_SCALEMODE_LINEAR);
+        menu->should_rebuild_texture = nk_true;
+    }
+
+    if (menu->last_tick != gui->playback.view_tick)
+        menu->should_rebuild_texture = nk_true;
+
+    if (menu->should_rebuild_texture)
+    {
+        build_simulation_texture(gui, total_space);
+        menu->should_rebuild_texture = nk_false;
+    }
+
     nk_layout_space_begin(ctx, NK_STATIC, total_space.h, 1);
     {
-        if (menu->node_positions == NULL || menu->node_count != (int)gui->model_params->snapshot.node_count) {
-            graph_view_build(menu, gui->model_params, total_space);
-        }
-        // Edges
-        for (int i = 0; i < gui->model_params->snapshot.edge_count; i++)
+        if (menu->tex == NULL)
         {
-            edge_t* edge = &gui->model_params->snapshot.edge_array[i];
-            struct nk_vec2 start = to_screen(ctx, menu->node_positions[edge->node_a->id], menu);
-            struct nk_vec2 end = to_screen(ctx, menu->node_positions[edge->node_b->id], menu);
-            nk_stroke_line(canvas, start.x, start.y, end.x, end.y, menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f, nk_rgb(100, 100, 100));
+
         }
-        // Nodes
-        for (int i = 0; i < gui->model_params->snapshot.node_count; i++)
-        {
-            node_t* node = &gui->model_params->snapshot.node_array[i];
-            struct nk_vec2 center = to_screen(ctx, menu->node_positions[node->id], menu);
-            float r = menu->node_radius;
-            if (menu->zoom_radius_effect)
-                r *= menu->zoom;
-            nk_fill_circle(canvas, nk_rect(center.x - r, center.y - r, r * 2.f, r * 2.f),
-                menu->node_colors[node->compartment]);
-        }
+            struct nk_image img = nk_image_ptr(menu->tex);
+        nk_draw_image(canvas, total_space, &img, nk_rgb(255, 255, 255));
 
         if (nk_contextual_begin(ctx, 0, nk_vec2(200, 220), nk_window_get_bounds(ctx))) {
             nk_layout_row_dynamic(ctx, 25, 1);
@@ -149,6 +163,7 @@ void simulation_menu(gui_t *gui)
         menu->pan.y = clamp(menu->pan.y - in->mouse.delta.y,
             (top - PAN_PADDING) * menu->zoom - total_space.h,
             (bottom + PAN_PADDING) * menu->zoom);
+        menu->should_rebuild_texture = nk_true;
     }
     if (!nk_input_is_mouse_hovering_rect(in, total_space))
         return;
@@ -159,7 +174,10 @@ void simulation_menu(gui_t *gui)
         menu->zoom = new_zoom;
         struct nk_vec2 anchor = nk_layout_space_to_local(ctx, in->mouse.pos);
         menu->pan = nk_vec2(world.x * menu->zoom - anchor.x, world.y * menu->zoom - anchor.y);
+        menu->should_rebuild_texture = nk_true;
     }
+
+    menu->last_tick = gui->playback.view_tick;
 }
 
 void controls_menu(struct gui* gui)
@@ -196,6 +214,7 @@ void controls_menu(struct gui* gui)
             {
                 playback_restore_snapshot(gui->model_params, pb, tick);
                 pb->view_tick = tick;
+                simulation_menu_state.should_rebuild_texture = nk_true;
             }
         }
     }
@@ -220,6 +239,7 @@ void controls_menu(struct gui* gui)
     if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT))
     {
         playback_restore_snapshot(gui->model_params, pb, pb->view_tick - 1);
+        simulation_menu_state.should_rebuild_texture = nk_true;
     }
     if (model_initialized && tick == 0)
         nk_widget_disable_end(ctx);
@@ -239,13 +259,14 @@ void controls_menu(struct gui* gui)
     if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT))
     {
         playback_advance_tick(gui->model_params, pb);
+        simulation_menu_state.should_rebuild_texture = nk_true;
     }
 
     if (model_initialized && pb->finished && tick == pb->frontier_tick)
         nk_widget_disable_end(ctx);
 
     nk_label(ctx, "Speed", NK_TEXT_RIGHT);
-    config_property(ctx, "Ticks/s", &pb->ticks_per_second, 1, 60, 1);
+    config_property(ctx, "Ticks/s", &pb->ticks_per_second, 1, 1000, 1);
     nk_labelf(ctx, NK_TEXT_RIGHT, "Tick %d/%d", tick, pb->frontier_tick);
 
     if (!model_initialized)
@@ -279,16 +300,6 @@ void parameters_menu(gui_t *gui)
     config_property(ctx, "Min edges", &config->min_edges, 0, 40, 1);
     config_property(ctx, "Max edges", &config->max_edges, 1, 40, 1);
 
-    nk_label(ctx, "Visualization", NK_TEXT_LEFT);
-    config_property_float(ctx, "Node Radius", &simulation_menu_state.node_radius, 1.0f, 12.f, 1.0f);
-
-    if (config->patient_zero_count > config->population_count) {
-        config->patient_zero_count = config->population_count;
-    }
-    if (config->min_edges > config->max_edges) {
-        config->min_edges = config->max_edges;
-    }
-
     nk_layout_row_dynamic(ctx, 30, 1);
     if (nk_button_label(ctx, "Initialize")) {
         if (gui->model_params) {
@@ -303,6 +314,23 @@ void parameters_menu(gui_t *gui)
             playback_reset(gui->model_params, &gui->playback, SDL_GetTicksNS());
         }
     }
+    nk_layout_row_dynamic(ctx, 22, 1);
+    
+
+    nk_label(ctx, "Visualization", NK_TEXT_LEFT);
+    float old_radius = simulation_menu_state.node_radius;
+    config_property_float(ctx, "Node Radius", &simulation_menu_state.node_radius, 1.0f, 12.f, 1.0f);
+    if (simulation_menu_state.node_radius != old_radius)
+        simulation_menu_state.should_rebuild_texture = nk_true;
+
+    if (config->patient_zero_count > config->population_count) {
+        config->patient_zero_count = config->population_count;
+    }
+    if (config->min_edges > config->max_edges) {
+        config->min_edges = config->max_edges;
+    }
+
+
 
     if (gui->model_params && gui->model_params->snapshot.node_count > 0) {
         nk_layout_row_dynamic(ctx, 20, 1);
@@ -326,16 +354,19 @@ void initialize_simulation_state()
     {
         menu->node_count = 0;
         menu->pan = nk_vec2(0.f, 0.f);
-        menu->is_panning = 0;
+        menu->is_panning = nk_false;
         menu->zoom = 1.0f;
         menu->node_radius = 12.f;
         menu->initialized = 1;
+        menu->last_tick = 0;
         menu->node_colors[Susceptible] = nk_rgb(0, 255, 0);
         menu->node_colors[Infected] = nk_rgb(255, 0, 0);
         menu->node_colors[Recovered] = nk_rgb(0, 0, 255);
         menu->node_positions = NULL;
         menu->node_bounds = nk_rect(0, 0, 0, 0);
         menu->zoom_radius_effect = nk_true;
+        menu->tex = NULL;
+        menu->should_rebuild_texture = nk_true;
     }
 }
 
@@ -355,6 +386,118 @@ struct nk_vec2 to_world(struct nk_context* ctx, struct nk_vec2 screen, const gra
         (local.y + menu->pan.y) / menu->zoom);
 }
 
+struct nk_vec2 world_to_tex(struct nk_vec2 world, const graph_menu_t* menu)
+{
+    return nk_vec2((world.x * menu->zoom - menu->pan.x) * TEXTURE_SCALE,
+    (world.y * menu->zoom - menu->pan.y) * TEXTURE_SCALE);
+}
+
+SDL_FColor nk_color_to_sdl(const struct nk_color from)
+{
+    return (SDL_FColor){.r = (float)from.r / 255.f, .g = (float)from.g / 255.f,
+        .b = (float)from.b / 255.f, .a = (float)from.a / 255.f};
+}
+
+void sdl_draw_line(SDL_Renderer* renderer, float x1, float y1, float x2, float y2, float thickness, SDL_FColor color)
+{
+    float dx = x2 - x1;
+    float dy = y2 - y1;
+    float len = SDL_sqrtf(dx * dx + dy * dy);
+    if (len < 1e-4f || thickness <= 0.f)
+        return;
+
+    float hx = -dy / len * (thickness * 0.5f);
+    float hy = dx / len * (thickness * 0.5f);
+
+    SDL_Vertex verts[4];
+    SDL_FPoint corners[] = {
+        {.x = x1 + hx, .y = y1 + hy},
+        {.x = x1 - hx, .y = y1 - hy},
+        {.x = x2 - hx, .y = y2 - hy},
+        {.x = x2 + hx, .y = y2 + hy}
+    };
+    for (int i = 0; i < 4; i++)
+    {
+        verts[i].position = corners[i];
+        verts[i].color = color;
+        verts[i].tex_coord = (SDL_FPoint){.x = 0.f, .y = 0.f};
+    }
+    int indices[] = { 0, 1, 2, 0, 2, 3};
+    SDL_RenderGeometry(renderer, NULL, verts, 4, indices, 6);
+}
+
+void sdl_draw_filled_circle(SDL_Renderer* renderer, float center_x, float center_y, float radius, SDL_FColor color, int segments)
+{
+    if (segments <= 4) return;
+    SDL_Vertex* verts = malloc((segments + 1) * sizeof(SDL_Vertex));
+    int* indices = malloc((segments * 3) * sizeof(int));
+
+    verts[0].position = (SDL_FPoint){.x = center_x, .y = center_y};
+    verts[0].color = color;
+    verts[0].tex_coord = (SDL_FPoint){.x = 0.f, .y = 0.f};
+
+    for (int i = 0; i < segments; i++)
+    {
+        float a = 2.f * SDL_PI_F * (float)i / (float)segments;
+        verts[i + 1].position = (SDL_FPoint){.x = center_x + SDL_cosf(a) * radius, .y = center_y + SDL_sinf(a) * radius};
+        verts[i + 1].color = color;
+        verts[i + 1].tex_coord = (SDL_FPoint){.x = 0.f, .y = 0.f};
+
+        indices[i * 3] = 0;
+        indices[i * 3 + 1] = 1 + i;
+        indices[i * 3 + 2] = 1 + (i + 1) % segments;
+    }
+
+    SDL_RenderGeometry(renderer, NULL, verts, segments + 1, indices, segments * 3);
+    free(verts);
+    free(indices);
+}
+
+void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
+{
+    struct nk_context *ctx = gui->ctx;
+    float font_scale = SDL_GetWindowDisplayScale(gui->window);
+    if (font_scale <= 0.0f) {
+        font_scale = 1.0f;
+    }
+    graph_menu_t* menu = &simulation_menu_state;
+    SDL_Texture* tex = menu->tex;
+
+    SDL_SetRenderScale(gui->renderer, 1.0f, 1.0f);
+    SDL_SetRenderTarget(gui->renderer, tex);
+
+    SDL_SetRenderDrawColor(gui->renderer, 30, 30, 36, 255);
+    SDL_RenderClear(gui->renderer);
+
+    // Edges
+    for (int i = 0; i < gui->model_params->snapshot.edge_count; i++)
+    {
+        edge_t* edge = &gui->model_params->snapshot.edge_array[i];
+        struct nk_vec2 start = world_to_tex(menu->node_positions[edge->node_a->id], menu);
+        struct nk_vec2 end = world_to_tex(menu->node_positions[edge->node_b->id], menu);
+        float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
+        SDL_FColor color = nk_color_to_sdl(nk_rgb(100, 100, 100));
+        sdl_draw_line(gui->renderer, start.x, start.y, end.x, end.y, thickness, color);
+    }
+
+    // Nodes
+    for (int i = 0; i < gui->model_params->snapshot.node_count; i++)
+    {
+        node_t* node = &gui->model_params->snapshot.node_array[i];
+        struct nk_vec2 center = world_to_tex(menu->node_positions[node->id], menu);
+        float r = menu->node_radius;
+        if (menu->zoom_radius_effect)
+            r *= menu->zoom;
+        r *= TEXTURE_SCALE;
+        SDL_FColor col = nk_color_to_sdl(menu->node_colors[node->compartment]);
+        sdl_draw_filled_circle(gui->renderer, center.x, center.y, r, col, CIRCLE_SEGMENTS);
+    }
+
+
+    SDL_SetRenderScale(gui->renderer, font_scale, font_scale);
+    SDL_SetRenderTarget(gui->renderer, NULL);
+}
+
 void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct nk_rect area)
 {
     float cx = area.w * 0.5f;
@@ -366,6 +509,7 @@ void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct
     if (n <= 0) {
         return;
     }
+
     menu->node_positions = malloc((size_t)n * sizeof(*menu->node_positions));
     if (!menu->node_positions) {
         return;
@@ -400,4 +544,6 @@ void graph_view_free(graph_menu_t* menu)
     free(menu->node_positions);
     menu->node_positions = NULL;
     menu->node_count = 0;
+    SDL_DestroyTexture(menu->tex);
+    menu->tex = NULL;
 }
