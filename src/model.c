@@ -340,7 +340,7 @@ void InitializeModel(model_parameters_t* parameters) {
         total_stubs += target_degree[i];
     }
 
-    // Fix odd stubs
+    // Fix odd stubs so every stub has a pairing
     if (total_stubs % 2 == 1)
     {
         int* d = &target_degree[RandomInt(parameters, 0, parameters->snapshot.node_count)];
