@@ -2,7 +2,7 @@
 // Created by Benja on 18-11-2026.
 //
 #ifndef RANDOM_MAX
-#define RANDOM_MAX 32768
+#define RANDOM_MAX 2147483648
 #endif
 
 // https://stackoverflow.com/a/10198842
