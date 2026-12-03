@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "helper.h"
+#include "tracy.h"
 
 void playback_reset(model_parameters_t* parameters, playback_t* playback, uint64_t now_ns)
 {
@@ -29,6 +30,12 @@ void playback_update(model_parameters_t* parameters, playback_t* playback, uint6
         playback->last_ns = now_ns;
         return;
     }
+
+    TracyCPlotI("susceptible", (int64_t)parameters->snapshot.model_stats.susceptible_count);
+    TracyCPlotI("infected", (int64_t)parameters->snapshot.model_stats.infected_count);
+    TracyCPlotI("recovered", (int64_t)parameters->snapshot.model_stats.recovered_count);
+    TracyCPlotI("edges", (int64_t)parameters->snapshot.edge_count);
+    TracyCPlotI("view_tick", (int64_t)playback->view_tick);
 
     double delta = clamp((now_ns - playback->last_ns) / 1e9, 0.f, 0.25f); // 1e9: nanosecond
     playback->last_ns = now_ns;
@@ -79,6 +86,7 @@ void playback_advance_tick(model_parameters_t* parameters, playback_t* playback)
     {
         if (playback->checkpoint_count == MAX_SNAPSHOTS && stride > playback->stride)
         {
+            TracyCZoneN(ctx, "CompactCheckpoints", 1);
             for (int i = 1; i < playback->checkpoint_count; i += 2)
                 FreeSnapshot(&playback->checkpoints[i]);
             int j = 1;
@@ -91,6 +99,7 @@ void playback_advance_tick(model_parameters_t* parameters, playback_t* playback)
             }
             playback->checkpoint_count = j;
             playback->last_checkpoint_tick = playback->checkpoints[j - 1].current_tick;
+            TracyCZoneEnd(ctx);
         }
         if (playback->checkpoint_count < MAX_SNAPSHOTS)
         {

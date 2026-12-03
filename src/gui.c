@@ -2,6 +2,7 @@
 // Created by Benjamin on 28/11/2026.
 //
 
+#include "tracy.h"
 #define NK_IMPLEMENTATION
 #include "gui.h"
 #define NK_SDL3_RENDERER_IMPLEMENTATION
@@ -181,15 +182,26 @@ int gui_handle_event(gui_t *gui, SDL_Event *event)
 
 void gui_frame(gui_t *gui)
 {
+    TracyCZoneN(z_frame, "gui_frame", 1);
     nk_input_end(gui->ctx);
     playback_update(gui->model_params, &gui->playback, SDL_GetTicksNS());
+
+    TracyCZoneN(z_draw, "gui_draw", 1);
     gui_draw(gui);
+    TracyCZoneEnd(z_draw);
 
     SDL_SetRenderDrawColorFloat(gui->renderer, gui->bg.r, gui->bg.g, gui->bg.b, gui->bg.a);
     SDL_RenderClear(gui->renderer);
+
+    TracyCZoneN(z_nk, "nk_sdl_renderer", 1);
     nk_sdl_render(gui->ctx, gui->aa);
+    TracyCZoneEnd(z_nk);
+
     nk_sdl_update_TextInput(gui->ctx);
     SDL_RenderPresent(gui->renderer);
+
+    TracyCZoneEnd(z_frame);
+    TracyCFrameMark;
 
     nk_input_begin(gui->ctx);
 }

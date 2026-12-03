@@ -9,6 +9,7 @@
 #include <time.h>
 
 #include "helper.h"
+#include "tracy.h"
 
 const char* compartment_names[] = {
     "Susceptible",
@@ -297,6 +298,7 @@ void ApplyNodeChanges(model_parameters_t* parameters)
 }
 
 void InitializeModel(model_parameters_t* parameters) {
+    TracyCZoneN(ctx, "InitializeModel", 1);
     if (parameters->config.start_simulation_seed == 0) {
         parameters->config.start_simulation_seed = time(NULL);
     }
@@ -411,6 +413,7 @@ void InitializeModel(model_parameters_t* parameters) {
     free(stubs);
 
     parameters->snapshot.rng_state = get_random_seed();
+    TracyCZoneEnd(ctx);
 }
 
 void FreeNodes(node_t* nodes, int count)
@@ -418,8 +421,10 @@ void FreeNodes(node_t* nodes, int count)
     if (nodes == NULL)
         return;
     for (unsigned int i = 0; i < count; i++) {
+        TracyCFree(nodes[i].edges);
         free(nodes[i].edges);
     }
+    TracyCFree(nodes);
     free(nodes);
     nodes = NULL;
 }
@@ -439,6 +444,7 @@ void FreeModel(model_parameters_t* parameters)
 
 int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
 {
+    TracyCZoneN(ctx, "CopySnapshot", 1);
     dest->model_stats = src->model_stats;
     dest->current_tick = src->current_tick;
     dest->node_count = src->node_count;
@@ -457,6 +463,7 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
         return 1;
     }
     dest->node_array = malloc(dest->node_count * sizeof(node_t));
+    TracyCAlloc(dest->node_array, dest->node_count * sizeof(node_t));
     if (dest->node_array == NULL) return 0;
     for (int i = 0; i < dest->node_count; i++)
     {
@@ -465,6 +472,7 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
         if (dn.edge_count > 0)
         {
             dn.edges = malloc(dn.edge_count * sizeof(int));
+            TracyCAlloc(dn.edges, dn.edge_count * sizeof(int));
             memcpy(dn.edges, node->edges, dn.edge_count * sizeof(int));
         }
         dest->node_array[i] = dn;
@@ -473,6 +481,7 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
     if (dest->edge_count > 0)
     {
         dest->edge_array = malloc(dest->edge_count * sizeof(edge_t));
+        TracyCAlloc(dest->edge_array, dest->edge_count * sizeof(node_t));
         if (dest->edge_array == NULL)
         {
             FreeNodes(dest->node_array, dest->node_count);
@@ -495,10 +504,12 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
     }
 
     dest->node_changes_array = malloc(dest->node_count * sizeof(node_t));
+    TracyCAlloc(dest->node_changes_array, dest->node_count * sizeof(node_t));
     if (dest->node_changes_array == NULL)
     {
         FreeNodes(dest->node_array, dest->node_count);
         dest->node_array = NULL;
+        TracyCFree(dest->edge_array);
         free(dest->edge_array);
         dest->edge_array = NULL;
         return 0;
@@ -509,6 +520,7 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
         node_t dn = {.id = node->id, .compartment = node->compartment, .infected_tick = node->infected_tick, .edge_count = node->edge_count, .edges = node->edges};
         dest->node_changes_array[i] = dn;
     }
+    TracyCZoneEnd(ctx);
     return 1;
 }
 
@@ -520,8 +532,10 @@ void FreeSnapshot(model_snapshot_t* snapshot)
         FreeNodes(snapshot->node_array, snapshot->node_count);
         snapshot->node_array = NULL;
     }
+    TracyCFree(snapshot->edge_array);
     free(snapshot->edge_array);
     snapshot->edge_array = NULL;
+    TracyCFree(snapshot->node_changes_array);
     free(snapshot->node_changes_array);
     snapshot->node_changes_array = NULL;
     snapshot->node_count = 0;
@@ -539,6 +553,7 @@ int RestoreSnapshot(model_parameters_t* live, const model_snapshot_t* src)
 }
 
 void TimeTick(model_parameters_t* parameters) {
+    TracyCZoneN(ctx, "TimeTick", 1);
     for (int i = 0; i < parameters->snapshot.edge_count; i++)
     {
         EdgeTick(parameters, &parameters->snapshot.edge_array[i]);
@@ -549,6 +564,7 @@ void TimeTick(model_parameters_t* parameters) {
     }
     ApplyNodeChanges(parameters);
     parameters->snapshot.current_tick++;
+    TracyCZoneEnd(ctx);
 }
 
 void RunTicks(model_parameters_t* parameters, int ticks)

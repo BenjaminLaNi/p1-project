@@ -11,6 +11,7 @@
 #include <stdlib.h>
 
 #include "helper.h"
+#include "tracy.h"
 
 graph_menu_t simulation_menu_state;
 
@@ -464,6 +465,7 @@ void sdl_draw_filled_circle(SDL_Renderer* renderer, float center_x, float center
 
 void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
 {
+    TracyCZoneN(sim_render, "build_simulation_texture", 1);
     struct nk_context *ctx = gui->ctx;
     float font_scale = SDL_GetWindowDisplayScale(gui->window);
     if (font_scale <= 0.0f) {
@@ -505,6 +507,7 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
 
     SDL_SetRenderScale(gui->renderer, font_scale, font_scale);
     SDL_SetRenderTarget(gui->renderer, NULL);
+    TracyCZoneEnd(sim_render);
 }
 
 void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct nk_rect area)

@@ -4,5 +4,6 @@
     <mapping directory="" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/external/Nuklear" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/external/SDL" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/tracy" vcs="Git" />
   </component>
 </project>
