@@ -16,5 +16,5 @@ unsigned long get_random_seed() {
 
 unsigned long generate_random() {
     next_seed = next_seed * 1103515245 + 12345;
-    return next_seed % (RANDOM_MAX + 1);
+    return next_seed/65536 % (RANDOM_MAX + 1);
 }
