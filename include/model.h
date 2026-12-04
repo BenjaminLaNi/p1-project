@@ -21,7 +21,7 @@ typedef struct {
     compartment_e compartment;
     int infected_tick;
     int edge_count;
-    int* edges; // indices into model_parameters_t.edge_array
+    int* edges; // indices into model_parameters_t.snapshot.edge_array
 } node_t;
 
 typedef struct {
