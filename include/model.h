@@ -72,8 +72,8 @@ typedef struct
     edge_t* edge_array;
     node_t* node_array;
 
-    unsigned long rng_state; /* live LCG; updated by RandomInt */
-    unsigned int init_seed; /* seed used at Initialize; never overwritten */
+    unsigned long rng_state;
+    unsigned int init_seed;
     unsigned int total_random_uses;
 
     unsigned int current_tick;
