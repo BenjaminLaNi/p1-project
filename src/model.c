@@ -39,7 +39,6 @@ model_parameters_t GenerateParameters(model_config_t config) {
     parameters.snapshot.model_stats = stats;
     parameters.snapshot.edge_array = NULL;
     parameters.snapshot.node_array = NULL;
-    parameters.snapshot.node_changes_array = NULL;
     return parameters;
 }
 
@@ -218,7 +217,9 @@ int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) 
 
 void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
     // If one of the nodes are infected and one of them are susceptible the sum of their compartments would be 1. If not, return.
-    if (edge->node_a->compartment + edge->node_b->compartment != 1)
+    if (edge->node_a->compartment + edge->node_b->compartment != 1
+        || edge->node_a->infected_tick == parameters->snapshot.current_tick
+        || edge->node_b->infected_tick == parameters->snapshot.current_tick)
     {
         return;
     }
@@ -246,7 +247,7 @@ void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
 }
 
 void NodeTick(model_parameters_t* parameters, node_t* node) {
-     if (node->compartment != Infected)
+     if (node->compartment != Infected || node->infected_tick == parameters->snapshot.current_tick)
      {
          return;
      }
@@ -262,18 +263,16 @@ void NodeTick(model_parameters_t* parameters, node_t* node) {
 
 int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartment_e new_compartment)
 {
-    if (parameters->snapshot.node_changes_array[node->id].compartment == new_compartment)
-        return 1;
     if (node->compartment + 1 != new_compartment) // Don't forget this, in case this we change our approach and you can change compartments in other ways.
     {
         // Error handle?
         return 0;
     }
-    parameters->snapshot.node_changes_array[node->id].compartment = new_compartment;
+    parameters->snapshot.node_array[node->id].compartment = new_compartment;
     switch (new_compartment)
     {
     case Infected:
-        parameters->snapshot.node_changes_array[node->id].infected_tick = (int)parameters->snapshot.current_tick;
+        parameters->snapshot.node_array[node->id].infected_tick = (int)parameters->snapshot.current_tick;
 
         parameters->snapshot.model_stats.susceptible_count--;
         parameters->snapshot.model_stats.infected_count++;
@@ -288,12 +287,7 @@ int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartm
 
 void ApplyNodeChanges(model_parameters_t* parameters)
 {
-    for (int i = 0; i < parameters->snapshot.node_count; i++)
-    {
-        parameters->snapshot.node_changes_array[i].edges = parameters->snapshot.node_array[i].edges;
-        parameters->snapshot.node_changes_array[i].edge_count = parameters->snapshot.node_array[i].edge_count;
-        parameters->snapshot.node_array[i] = parameters->snapshot.node_changes_array[i];
-    }
+
 }
 
 void InitializeModel(model_parameters_t* parameters) {
@@ -323,8 +317,6 @@ void InitializeModel(model_parameters_t* parameters) {
     parameters->snapshot.model_stats.susceptible_count = parameters->snapshot.node_count - infected_count;
     parameters->snapshot.model_stats.infected_count = infected_count;
 
-    parameters->snapshot.node_changes_array = malloc(sizeof(node_t)*parameters->snapshot.node_count);
-    memcpy(parameters->snapshot.node_changes_array, parameters->snapshot.node_array, sizeof(node_t)*parameters->snapshot.node_count);
 
     int *target_degree = malloc(parameters->snapshot.node_count * sizeof(int));
     int total_stubs = 0;
@@ -450,7 +442,6 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
 
     dest->node_array = NULL;
     dest->edge_array = NULL;
-    dest->node_changes_array = NULL;
 
     if (dest->node_count == 0)
     {
@@ -493,22 +484,6 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
             dest->edge_array[i] = de;
         }
     }
-
-    dest->node_changes_array = malloc(dest->node_count * sizeof(node_t));
-    if (dest->node_changes_array == NULL)
-    {
-        FreeNodes(dest->node_array, dest->node_count);
-        dest->node_array = NULL;
-        free(dest->edge_array);
-        dest->edge_array = NULL;
-        return 0;
-    }
-    for (int i = 0; i < dest->node_count; i++)
-    {
-        node_t* node = &dest->node_array[i];
-        node_t dn = {.id = node->id, .compartment = node->compartment, .infected_tick = node->infected_tick, .edge_count = node->edge_count, .edges = node->edges};
-        dest->node_changes_array[i] = dn;
-    }
     return 1;
 }
 
@@ -522,8 +497,6 @@ void FreeSnapshot(model_snapshot_t* snapshot)
     }
     free(snapshot->edge_array);
     snapshot->edge_array = NULL;
-    free(snapshot->node_changes_array);
-    snapshot->node_changes_array = NULL;
     snapshot->node_count = 0;
     snapshot->edge_count = 0;
     snapshot->all_edge_count = 0;

@@ -71,7 +71,6 @@ typedef struct
     model_stats_t model_stats;
     edge_t* edge_array;
     node_t* node_array;
-    node_t* node_changes_array;
 
     unsigned long rng_state; /* live LCG; updated by RandomInt */
     unsigned int init_seed; /* seed used at Initialize; never overwritten */
@@ -112,6 +111,10 @@ int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 void EdgeTick(model_parameters_t* parameters, edge_t* edge);
 void NodeTick(model_parameters_t* parameters, node_t* node);
 int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartment_e new_compartment);
+/**
+ *
+ * @deprecated Node changes are applied immediately
+ */
 void ApplyNodeChanges(model_parameters_t* parameters);
 
 void InitializeModel(model_parameters_t* parameters);

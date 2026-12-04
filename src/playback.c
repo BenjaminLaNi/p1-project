@@ -87,7 +87,6 @@ void playback_advance_tick(model_parameters_t* parameters, playback_t* playback)
                 playback->checkpoints[j++] = playback->checkpoints[i];
                 playback->checkpoints[i].node_array = NULL;
                 playback->checkpoints[i].edge_array = NULL;
-                playback->checkpoints[i].node_changes_array = NULL;
             }
             playback->checkpoint_count = j;
             playback->last_checkpoint_tick = playback->checkpoints[j - 1].current_tick;
@@ -147,7 +146,6 @@ int playback_restore_snapshot(model_parameters_t* live, playback_t* playback, in
     // Null temporary snapshot pointers, so free doesn't affect the live pointers.
     tmp.snapshot.node_array = NULL;
     tmp.snapshot.edge_array = NULL;
-    tmp.snapshot.node_changes_array = NULL;
     FreeSnapshot(&tmp.snapshot);
     set_random_seed(live->snapshot.rng_state);
     playback->view_tick = tick;
