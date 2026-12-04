@@ -27,10 +27,9 @@ typedef struct {
 typedef struct {
     node_t* node_a;
     node_t* node_b;
-
+    int successful_transmission;
     unsigned int id;
     unsigned int start_tick;
-    int successful_transmission;
 } edge_t;
 
 typedef struct {
@@ -47,22 +46,16 @@ typedef struct {
 
 typedef struct {
     unsigned int population_count;
-
     unsigned int start_simulation_seed;
-
     unsigned int ticks_in_a_day;
-
     unsigned int transmission_probability;
     unsigned int recovery_probability;
-
     unsigned int min_ticks_infected;
-
     unsigned int initial_edge_probability;
     unsigned int edge_gain_probability;
     unsigned int edge_loss_probability;
     unsigned int min_edges;
     unsigned int max_edges;
-
     unsigned int patient_zero_count;
 } model_config_t;
 
@@ -71,13 +64,10 @@ typedef struct
     model_stats_t model_stats;
     edge_t* edge_array;
     node_t* node_array;
-
     unsigned long rng_state;
     unsigned int init_seed;
     unsigned int total_random_uses;
-
     unsigned int current_tick;
-
     unsigned int node_count;
     unsigned int edge_count;
     unsigned int all_edge_count;
