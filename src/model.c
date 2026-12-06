@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "model.h"
 
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
@@ -190,7 +191,19 @@ int RandomInt(model_parameters_t* parameters, int min, int max) {
 }
 
 unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge) {
-    return parameters->config.transmission_probability/parameters->config.ticks_in_a_day;
+    if (parameters->config.ticks_in_a_day <= 1)
+        return parameters->config.transmission_probability;
+    unsigned int day_ticks = parameters->config.ticks_in_a_day;
+    unsigned int base_prob = parameters->config.transmission_probability;
+
+    double prob_day = (double)base_prob / PROBABILITY_FACTOR;
+    if (prob_day <= 0.0)
+        return 0;
+    if (prob_day >= 1.0)
+        return PROBABILITY_FACTOR;
+
+    double prob_tick = 1.0 - pow(1.0 - prob_day, 1.0 / (double)day_ticks);
+    return (unsigned int)(prob_tick * PROBABILITY_FACTOR + 0.5); // +0.5 to round up
 }
 
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
@@ -199,7 +212,25 @@ unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t
     int delta_time = parameters->snapshot.current_tick - node->infected_tick;
     if (delta_time < parameters->config.min_ticks_infected)
         return 0;
-    return (unsigned int)(parameters->config.recovery_probability*(float)(delta_time/(parameters->config.min_ticks_infected*2))/parameters->config.ticks_in_a_day);
+    unsigned int min_ticks = parameters->config.min_ticks_infected;
+    unsigned int day_ticks = parameters->config.ticks_in_a_day;
+    if (day_ticks < 1)
+        day_ticks = 1;
+
+    double multiplier = 1.0;
+    if (min_ticks > 0)
+        multiplier = (double)delta_time / (2.0 * (double)min_ticks);
+    double prob_day = ((double)parameters->config.recovery_probability / PROBABILITY_FACTOR) * multiplier;
+    if (prob_day <= 0.0)
+        return 0;
+    if (prob_day >= 1.0)
+        return PROBABILITY_FACTOR;
+
+    if (day_ticks <= 1)
+        return (unsigned int)(prob_day * PROBABILITY_FACTOR + 0.5); // +0.5 to round up
+
+    double prob_tick = 1.0 - pow(1.0 - prob_day, 1.0 / (double)day_ticks);
+    return (unsigned int)(prob_tick * PROBABILITY_FACTOR + 0.5); // +0.5 to round up
 }
 
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {
