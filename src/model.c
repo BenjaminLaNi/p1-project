@@ -520,7 +520,6 @@ void TimeTick(model_parameters_t* parameters) {
     {
         NodeTick(parameters, &parameters->snapshot.node_array[i]);
     }
-    ApplyNodeChanges(parameters);
     parameters->snapshot.current_tick++;
 }
 
