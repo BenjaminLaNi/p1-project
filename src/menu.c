@@ -371,6 +371,9 @@ void initialize_simulation_state()
         menu->node_colors[Susceptible] = nk_rgb(0, 255, 0);
         menu->node_colors[Infected] = nk_rgb(255, 0, 0);
         menu->node_colors[Recovered] = nk_rgb(0, 0, 255);
+        menu->edge_gradient_color[0] = nk_rgb(16, 163, 63);
+        menu->edge_gradient_color[1] = nk_rgb(240, 50, 7);
+        menu->edge_default_color = nk_rgb(100, 100, 100);
         menu->node_positions = NULL;
         menu->node_bounds = nk_rect(0, 0, 0, 0);
         menu->zoom_radius_effect = nk_true;
@@ -462,6 +465,17 @@ void sdl_draw_filled_circle(SDL_Renderer* renderer, float center_x, float center
     free(indices);
 }
 
+SDL_FColor sdl_color_lerp(SDL_FColor a, SDL_FColor b, float t)
+{
+    t = clamp(t, 0.0f, 1.0f);
+    SDL_FColor color;
+    color.a = (a.a + (b.a - a.a) * t);
+    color.r = (a.r + (b.r - a.r) * t);
+    color.g = (a.g + (b.g - a.g) * t);
+    color.b = (a.b + (b.b - a.b) * t);
+    return color;
+}
+
 void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
 {
     struct nk_context *ctx = gui->ctx;
@@ -485,7 +499,10 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         struct nk_vec2 start = world_to_tex(menu->node_positions[edge->node_a->id], menu);
         struct nk_vec2 end = world_to_tex(menu->node_positions[edge->node_b->id], menu);
         float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
-        SDL_FColor color = nk_color_to_sdl(nk_rgb(100, 100, 100));
+        SDL_FColor color = edge->node_a->compartment + edge->node_b->compartment == 1 ?
+            sdl_color_lerp(nk_color_to_sdl(menu->edge_gradient_color[0]), nk_color_to_sdl(menu->edge_gradient_color[1]),
+                (float)CalculateTransmissionProbability(gui->model_params, edge)/(float)PROBABILITY_FACTOR * 2.f)
+            : nk_color_to_sdl(menu->edge_default_color);
         sdl_draw_line(gui->renderer, start.x, start.y, end.x, end.y, thickness, color);
     }
 

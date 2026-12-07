@@ -37,6 +37,8 @@ typedef struct
     struct nk_rect node_bounds;
     struct nk_rect tex_world;
     struct nk_color node_colors[3];
+    struct nk_color edge_gradient_color[2];
+    struct nk_color edge_default_color;
     struct nk_vec2* node_positions;
     SDL_Texture* tex;
     struct nk_vec2 pan;
@@ -58,6 +60,7 @@ struct nk_vec2 world_to_tex(struct nk_vec2 world, const graph_menu_t* menu);
 SDL_FColor nk_color_to_sdl(struct nk_color from);
 void sdl_draw_line(SDL_Renderer* renderer, float x1, float y1, float x2, float y2, float thickness, SDL_FColor color);
 void sdl_draw_filled_circle(SDL_Renderer* renderer, float center_x, float center_y, float radius, SDL_FColor color, int segments);
+SDL_FColor sdl_color_lerp(SDL_FColor a, SDL_FColor b, float t);
 
 void simulation_menu(struct gui *gui);
 void parameters_menu(struct gui *gui);
