@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 4.3)
 project(p1_project C)
+project(p1_testing C)
 
 set(CMAKE_C_STANDARD 11)
 
@@ -23,6 +24,24 @@ add_executable(p1_project
         include/nuklear_config.h
         src/playback.c
         include/playback.h
+        src/testing.c
+)
+
+add_executable(p1_testing
+        src/model.c
+        src/random.c
+        src/helper.c
+        src/gui.c
+        src/menu.c
+        include/model.h
+        include/random.h
+        include/helper.h
+        include/gui.h
+        include/menu.h
+        include/nuklear_config.h
+        src/playback.c
+        include/playback.h
+        src/testing.c
 )
 
 target_include_directories(p1_project PRIVATE
@@ -31,4 +50,11 @@ target_include_directories(p1_project PRIVATE
         external
 )
 
+target_include_directories(p1_testing PRIVATE
+        include
+        external/Nuklear
+        external
+)
+
 target_link_libraries(p1_project PRIVATE SDL3::SDL3)
+target_link_libraries(p1_testing PRIVATE SDL3::SDL3)
