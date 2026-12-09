@@ -372,6 +372,7 @@ void initialize_simulation_state()
         menu->edge_gradient_color[0] = nk_rgb(16, 163, 63);
         menu->edge_gradient_color[1] = nk_rgb(240, 50, 7);
         menu->edge_default_color = nk_rgb(100, 100, 100);
+        menu->edge_transmission_color = nk_rgb(255,255,255);
         menu->node_positions = NULL;
         menu->node_bounds = nk_rect(0, 0, 0, 0);
         menu->zoom_radius_effect = nk_true;
@@ -497,7 +498,8 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         struct nk_vec2 start = world_to_tex(menu->node_positions[edge->node_a->id], menu);
         struct nk_vec2 end = world_to_tex(menu->node_positions[edge->node_b->id], menu);
         float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
-        SDL_FColor color = edge->node_a->compartment + edge->node_b->compartment == 1 ?
+        SDL_FColor color = edge->successful_transmission == gui->model_params->snapshot.current_tick-1 ? nk_color_to_sdl(menu->edge_transmission_color) :
+            edge->node_a->compartment + edge->node_b->compartment == 1 ?
             sdl_color_lerp(nk_color_to_sdl(menu->edge_gradient_color[0]), nk_color_to_sdl(menu->edge_gradient_color[1]),
                 (float)CalculateTransmissionProbability(gui->model_params, edge)/(float)PROBABILITY_FACTOR * 2.f)
             : nk_color_to_sdl(menu->edge_default_color);

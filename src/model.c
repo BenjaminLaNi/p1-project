@@ -59,7 +59,7 @@ edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_
     edge.node_a = node_a;
     edge.node_b = node_b;
     edge.start_tick = parameters->snapshot.current_tick;
-    edge.successful_transmission = 0;
+    edge.successful_transmission = -2;
     return edge;
 }
 
@@ -244,6 +244,7 @@ void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
     int rng = RandomProbability(parameters);
     if (rng < CalculateTransmissionProbability(parameters, edge))
     {
+        edge->successful_transmission = (int)parameters->snapshot.current_tick;
         if (!ChangeNodeCompartment(parameters, susceptible_node, Infected))
         {
             // Error Handle

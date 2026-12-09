@@ -39,6 +39,7 @@ typedef struct
     struct nk_color node_colors[3];
     struct nk_color edge_gradient_color[2];
     struct nk_color edge_default_color;
+    struct nk_color edge_transmission_color;
     struct nk_vec2* node_positions;
     SDL_Texture* tex;
     struct nk_vec2 pan;
