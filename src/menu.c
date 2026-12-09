@@ -28,7 +28,7 @@ static void initialize_parameters_state(void)
     if (menu->initialized) {
         return;
     }
-    menu->config.population_count = 30;
+    menu->config.population_count = 50;
     menu->config.start_simulation_seed = 0;
     menu->config.transmission_probability = 100;
     menu->config.recovery_probability = 100;
@@ -36,8 +36,8 @@ static void initialize_parameters_state(void)
     menu->config.initial_edge_probability = 200;
     menu->config.edge_gain_probability = 100;
     menu->config.edge_loss_probability = 100;
-    menu->config.min_edges = 1;
-    menu->config.max_edges = 5;
+    menu->config.min_edges = 5;
+    menu->config.max_edges = 10;
     menu->config.patient_zero_count = 3;
     menu->initialized = 1;
 }
@@ -490,6 +490,7 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
 
     SDL_SetRenderDrawColor(gui->renderer, 30, 30, 36, 255);
     SDL_RenderClear(gui->renderer);
+    int tick = gui->model_params->snapshot.current_tick;
 
     // Edges
     for (int i = 0; i < gui->model_params->snapshot.edge_count; i++)
@@ -498,7 +499,7 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         struct nk_vec2 start = world_to_tex(menu->node_positions[edge->node_a->id], menu);
         struct nk_vec2 end = world_to_tex(menu->node_positions[edge->node_b->id], menu);
         float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
-        SDL_FColor color = edge->successful_transmission == gui->model_params->snapshot.current_tick-1 ? nk_color_to_sdl(menu->edge_transmission_color) :
+        SDL_FColor color = edge->successful_transmission == tick-1 ? nk_color_to_sdl(menu->edge_transmission_color) :
             edge->node_a->compartment + edge->node_b->compartment == 1 ?
             sdl_color_lerp(nk_color_to_sdl(menu->edge_gradient_color[0]), nk_color_to_sdl(menu->edge_gradient_color[1]),
                 (float)CalculateTransmissionProbability(gui->model_params, edge)/(float)PROBABILITY_FACTOR * 2.f)
@@ -516,6 +517,8 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
             r *= menu->zoom;
         r *= TEXTURE_SCALE;
         SDL_FColor col = nk_color_to_sdl(menu->node_colors[node->compartment]);
+        if (tick > 0 && (node->last_infected_tick + 1 == tick || node->last_recovered_tick + 1 == tick ))
+            col = sdl_color_lerp(col, (SDL_FColor){.r = 1, .g = 1, .b = 1, .a = 1}, 0.5f);
         sdl_draw_filled_circle(gui->renderer, center.x, center.y, r, col, CIRCLE_SEGMENTS);
     }
 

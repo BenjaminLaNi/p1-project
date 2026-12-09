@@ -46,7 +46,10 @@ model_parameters_t GenerateParameters(model_config_t config) {
 node_t CreateNode(model_parameters_t* parameters, unsigned int id) {
     node_t node;
     node.id = id;
-    node.infected_tick = -1;
+    node.last_infected_tick = -1;
+    node.last_recovered_tick = -1;
+    node.infection_count = 0;
+    node.recovery_count = 0;
     node.compartment = Susceptible;
     node.edges = NULL;
     node.edge_count = 0;
@@ -198,7 +201,7 @@ unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t
     if (node->compartment != Infected)
         return 0;
     unsigned int min_ticks = parameters->config.min_ticks_infected;
-    int delta_time = parameters->snapshot.current_tick - node->infected_tick;
+    int delta_time = parameters->snapshot.current_tick - node->last_infected_tick;
     if (delta_time < min_ticks)
         return 0;
     double multiplier = 1.0;
@@ -223,8 +226,8 @@ int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) 
 void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
     // If one of the nodes are infected and one of them are susceptible the sum of their compartments would be 1. If not, return.
     if (edge->node_a->compartment + edge->node_b->compartment != 1
-        || edge->node_a->infected_tick == parameters->snapshot.current_tick
-        || edge->node_b->infected_tick == parameters->snapshot.current_tick)
+        || edge->node_a->last_infected_tick == parameters->snapshot.current_tick
+        || edge->node_b->last_infected_tick == parameters->snapshot.current_tick)
     {
         return;
     }
@@ -242,9 +245,11 @@ void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
     }
 
     int rng = RandomProbability(parameters);
+    parameters->snapshot.model_stats.transmission_attempts++;
     if (rng < CalculateTransmissionProbability(parameters, edge))
     {
         edge->successful_transmission = (int)parameters->snapshot.current_tick;
+        parameters->snapshot.model_stats.transmission_successes++;
         if (!ChangeNodeCompartment(parameters, susceptible_node, Infected))
         {
             // Error Handle
@@ -253,10 +258,11 @@ void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
 }
 
 void NodeTick(model_parameters_t* parameters, node_t* node) {
-     if (node->compartment != Infected || node->infected_tick == parameters->snapshot.current_tick)
-     {
-         return;
-     }
+    if (node->compartment != Infected || node->last_infected_tick == parameters->snapshot.current_tick)
+    {
+        return;
+    }
+    parameters->snapshot.model_stats.total_elapsed_infected_time++;
     int rng = RandomProbability(parameters);
     if (rng < CalculateRecoveryProbability(parameters, node))
     {
@@ -269,21 +275,25 @@ void NodeTick(model_parameters_t* parameters, node_t* node) {
 
 int ChangeNodeCompartment(model_parameters_t* parameters, node_t* node, compartment_e new_compartment)
 {
-    if (node->compartment + 1 != new_compartment) // Don't forget this, in case this we change our approach and you can change compartments in other ways.
+    if (!node || new_compartment >= COMPARTMENT_AMOUNT || (node->compartment + 1) % COMPARTMENT_AMOUNT != new_compartment) // Don't forget this, in case this we change our approach and you can change compartments in other ways.
     {
         // Error handle?
         return 0;
     }
-    parameters->snapshot.node_array[node->id].compartment = new_compartment;
+    node->compartment = new_compartment;
     switch (new_compartment)
     {
     case Infected:
-        parameters->snapshot.node_array[node->id].infected_tick = (int)parameters->snapshot.current_tick;
+        node->last_infected_tick = (int)parameters->snapshot.current_tick;
+        node->infection_count++;
 
         parameters->snapshot.model_stats.susceptible_count--;
         parameters->snapshot.model_stats.infected_count++;
         break;
     case Recovered:
+        node->last_recovered_tick = (int)parameters->snapshot.current_tick;
+        node->recovery_count++;
+
         parameters->snapshot.model_stats.infected_count--;
         parameters->snapshot.model_stats.recovered_count++;
         break;
@@ -316,7 +326,7 @@ void InitializeModel(model_parameters_t* parameters) {
         if (parameters->snapshot.node_array[index].compartment != Infected)
         {
             parameters->snapshot.node_array[index].compartment = Infected;
-            parameters->snapshot.node_array[index].infected_tick = 0;
+            parameters->snapshot.node_array[index].last_infected_tick = 0;
             infected_count++;
         }
     }
@@ -458,7 +468,7 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
     for (int i = 0; i < dest->node_count; i++)
     {
         node_t* node = &src->node_array[i];
-        node_t dn = {.id = node->id, .compartment = node->compartment, .infected_tick = node->infected_tick, .edge_count = node->edge_count, .edges = NULL};
+        node_t dn = {.id = node->id, .compartment = node->compartment, .last_infected_tick = node->last_infected_tick, .edge_count = node->edge_count, .edges = NULL};
         if (dn.edge_count > 0)
         {
             dn.edges = malloc(dn.edge_count * sizeof(int));

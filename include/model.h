@@ -8,6 +8,7 @@
 #include <stddef.h>
 #define PROBABILITY_FACTOR 1000
 
+#define COMPARTMENT_AMOUNT 3
 typedef enum {
     Susceptible = 0,
     Infected = 1,
@@ -19,7 +20,10 @@ extern const char* compartment_names[];
 typedef struct {
     unsigned int id;
     compartment_e compartment;
-    int infected_tick;
+    int last_infected_tick;
+    int last_recovered_tick;
+    int infection_count;
+    int recovery_count;
     int edge_count;
     int* edges; // indices into model_parameters_t.snapshot.edge_array
 } node_t;
