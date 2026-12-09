@@ -191,46 +191,20 @@ int RandomInt(model_parameters_t* parameters, int min, int max) {
 }
 
 unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge) {
-    if (parameters->config.ticks_in_a_day <= 1)
-        return parameters->config.transmission_probability;
-    unsigned int day_ticks = parameters->config.ticks_in_a_day;
-    unsigned int base_prob = parameters->config.transmission_probability;
-
-    double prob_day = (double)base_prob / PROBABILITY_FACTOR;
-    if (prob_day <= 0.0)
-        return 0;
-    if (prob_day >= 1.0)
-        return PROBABILITY_FACTOR;
-
-    double prob_tick = 1.0 - pow(1.0 - prob_day, 1.0 / (double)day_ticks);
-    return (unsigned int)(prob_tick * PROBABILITY_FACTOR + 0.5); // +0.5 to round up
+    return parameters->config.transmission_probability;
 }
 
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
     if (node->compartment != Infected)
         return 0;
-    int delta_time = parameters->snapshot.current_tick - node->infected_tick;
-    if (delta_time < parameters->config.min_ticks_infected)
-        return 0;
     unsigned int min_ticks = parameters->config.min_ticks_infected;
-    unsigned int day_ticks = parameters->config.ticks_in_a_day;
-    if (day_ticks < 1)
-        day_ticks = 1;
-
+    int delta_time = parameters->snapshot.current_tick - node->infected_tick;
+    if (delta_time < min_ticks)
+        return 0;
     double multiplier = 1.0;
     if (min_ticks > 0)
         multiplier = (double)delta_time / (2.0 * (double)min_ticks);
-    double prob_day = ((double)parameters->config.recovery_probability / PROBABILITY_FACTOR) * multiplier;
-    if (prob_day <= 0.0)
-        return 0;
-    if (prob_day >= 1.0)
-        return PROBABILITY_FACTOR;
-
-    if (day_ticks <= 1)
-        return (unsigned int)(prob_day * PROBABILITY_FACTOR + 0.5); // +0.5 to round up
-
-    double prob_tick = 1.0 - pow(1.0 - prob_day, 1.0 / (double)day_ticks);
-    return (unsigned int)(prob_tick * PROBABILITY_FACTOR + 0.5); // +0.5 to round up
+    return parameters->config.recovery_probability * multiplier;
 }
 
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {

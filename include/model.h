@@ -47,7 +47,6 @@ typedef struct {
 typedef struct {
     unsigned int population_count;
     unsigned int start_simulation_seed;
-    unsigned int ticks_in_a_day;
     unsigned int transmission_probability;
     unsigned int recovery_probability;
     unsigned int min_ticks_infected;

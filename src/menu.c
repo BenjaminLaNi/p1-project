@@ -30,7 +30,6 @@ static void initialize_parameters_state(void)
     }
     menu->config.population_count = 30;
     menu->config.start_simulation_seed = 0;
-    menu->config.ticks_in_a_day = 2;
     menu->config.transmission_probability = 100;
     menu->config.recovery_probability = 100;
     menu->config.min_ticks_infected = 5;
@@ -297,7 +296,6 @@ void parameters_menu(gui_t *gui)
     config_property(ctx, "Seed (0=random)", &config->start_simulation_seed, 0, 999999, 1);
 
     nk_label(ctx, "Disease", NK_TEXT_LEFT);
-    config_property(ctx, "Ticks / day", &config->ticks_in_a_day, 1, 48, 1);
     config_probability(ctx, "Transmission", &config->transmission_probability);
     config_probability(ctx, "Recovery", &config->recovery_probability);
     config_property(ctx, "Min infected ticks", &config->min_ticks_infected, 0, 500, 1);
