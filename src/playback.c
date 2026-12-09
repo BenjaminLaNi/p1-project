@@ -124,7 +124,7 @@ int playback_restore_snapshot(model_parameters_t* live, playback_t* playback, in
     {
         if (!RestoreSnapshot(live, &playback->frontier_snapshot))
             return 0;
-        playback->view_tick = tick;
+        playback->view_tick = playback->frontier_tick;
         return 1;
     }
     int index = playback_seek(playback, tick);

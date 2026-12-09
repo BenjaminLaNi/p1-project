@@ -113,7 +113,9 @@ void simulation_menu(gui_t *gui)
     }
 
     if (menu->last_tick != gui->playback.view_tick)
+    {
         menu->should_rebuild_texture = nk_true;
+    }
 
     if (menu->should_rebuild_texture)
     {
@@ -149,20 +151,22 @@ void simulation_menu(gui_t *gui)
         if (!nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
         {
             menu->is_panning = 0;
-            return;
         }
-        float r = menu->zoom_radius_effect ? menu->node_radius : menu->node_radius / menu->zoom;
-        float left = menu->node_bounds.x - r;
-        float top = menu->node_bounds.y - r;
-        float right = left + menu->node_bounds.w + 2*r; //2*r to undo the first - r and apply + r;
-        float bottom = top + menu->node_bounds.h + 2*r;
-        menu->pan.x = clamp(menu->pan.x - in->mouse.delta.x,
-            (left - PAN_PADDING) * menu->zoom - total_space.w,
-            (right + PAN_PADDING) * menu->zoom);
-        menu->pan.y = clamp(menu->pan.y - in->mouse.delta.y,
-            (top - PAN_PADDING) * menu->zoom - total_space.h,
-            (bottom + PAN_PADDING) * menu->zoom);
-        menu->should_rebuild_texture = nk_true;
+        else
+        {
+            float r = menu->zoom_radius_effect ? menu->node_radius : menu->node_radius / menu->zoom;
+            float left = menu->node_bounds.x - r;
+            float top = menu->node_bounds.y - r;
+            float right = left + menu->node_bounds.w + 2*r; //2*r to undo the first - r and apply + r;
+            float bottom = top + menu->node_bounds.h + 2*r;
+            menu->pan.x = clamp(menu->pan.x - in->mouse.delta.x,
+                (left - PAN_PADDING) * menu->zoom - total_space.w,
+                (right + PAN_PADDING) * menu->zoom);
+            menu->pan.y = clamp(menu->pan.y - in->mouse.delta.y,
+                (top - PAN_PADDING) * menu->zoom - total_space.h,
+                (bottom + PAN_PADDING) * menu->zoom);
+            menu->should_rebuild_texture = nk_true;
+        }
     }
     float zoom_factor = 1.0f;
     if (gui->pinch_scale != 1.0f)
@@ -170,6 +174,8 @@ void simulation_menu(gui_t *gui)
         zoom_factor *= gui->pinch_scale;
         gui->pinch_scale = 1.0f;
     }
+    menu->last_tick = gui->playback.view_tick;
+
     if (!nk_input_is_mouse_hovering_rect(in, total_space))
         return;
     if (in->mouse.scroll_delta.y != 0)
@@ -185,7 +191,6 @@ void simulation_menu(gui_t *gui)
         menu->should_rebuild_texture = nk_true;
     }
 
-    menu->last_tick = gui->playback.view_tick;
 }
 
 void controls_menu(struct gui* gui)
@@ -222,7 +227,6 @@ void controls_menu(struct gui* gui)
             {
                 playback_restore_snapshot(gui->model_params, pb, tick);
                 pb->view_tick = tick;
-                simulation_menu_state.should_rebuild_texture = nk_true;
             }
         }
     }
@@ -247,7 +251,6 @@ void controls_menu(struct gui* gui)
     if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT))
     {
         playback_restore_snapshot(gui->model_params, pb, pb->view_tick - 1);
-        simulation_menu_state.should_rebuild_texture = nk_true;
     }
     if (model_initialized && tick == 0)
         nk_widget_disable_end(ctx);
@@ -267,7 +270,6 @@ void controls_menu(struct gui* gui)
     if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT))
     {
         playback_advance_tick(gui->model_params, pb);
-        simulation_menu_state.should_rebuild_texture = nk_true;
     }
 
     if (model_initialized && pb->finished && tick == pb->frontier_tick)
@@ -328,7 +330,9 @@ void parameters_menu(gui_t *gui)
     float old_radius = simulation_menu_state.node_radius;
     config_property_float(ctx, "Node Radius", &simulation_menu_state.node_radius, 1.0f, 12.f, 1.0f);
     if (simulation_menu_state.node_radius != old_radius)
+    {
         simulation_menu_state.should_rebuild_texture = nk_true;
+    }
 
     if (config->patient_zero_count > config->population_count) {
         config->patient_zero_count = config->population_count;
@@ -517,7 +521,7 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
             r *= menu->zoom;
         r *= TEXTURE_SCALE;
         SDL_FColor col = nk_color_to_sdl(menu->node_colors[node->compartment]);
-        if (tick > 0 && (node->last_infected_tick + 1 == tick || node->last_recovered_tick + 1 == tick ))
+        if (tick > 1 && (((node->last_infected_tick + 1) == tick) || ((node->last_recovered_tick + 1) == tick) ))
             col = sdl_color_lerp(col, (SDL_FColor){.r = 1, .g = 1, .b = 1, .a = 1}, 0.5f);
         sdl_draw_filled_circle(gui->renderer, center.x, center.y, r, col, CIRCLE_SEGMENTS);
     }
@@ -525,6 +529,7 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
 
     SDL_SetRenderScale(gui->renderer, font_scale, font_scale);
     SDL_SetRenderTarget(gui->renderer, NULL);
+    simulation_menu_state.should_rebuild_texture = nk_false;
 }
 
 void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct nk_rect area)

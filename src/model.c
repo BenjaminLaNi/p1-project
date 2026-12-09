@@ -6,6 +6,7 @@
 #include "model.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -468,7 +469,7 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
     for (int i = 0; i < dest->node_count; i++)
     {
         node_t* node = &src->node_array[i];
-        node_t dn = {.id = node->id, .compartment = node->compartment, .last_infected_tick = node->last_infected_tick, .edge_count = node->edge_count, .edges = NULL};
+        node_t dn = {.id = node->id, .compartment = node->compartment, .last_infected_tick = node->last_infected_tick, .edge_count = node->edge_count, .edges = NULL, .last_recovered_tick = node->last_recovered_tick, .infection_count = node->infection_count, .recovery_count = node->recovery_count};
         if (dn.edge_count > 0)
         {
             dn.edges = malloc(dn.edge_count * sizeof(int));
