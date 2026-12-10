@@ -48,6 +48,12 @@ typedef struct {
 } edge_t;
 
 typedef struct {
+    float transmission_multiplier;
+    float recovery_multiplier;
+} age_group_multipliers_t;
+
+
+typedef struct {
     int eradicated_tick;
     unsigned int susceptible_count;
     unsigned int infected_count;
@@ -60,6 +66,7 @@ typedef struct {
 } model_stats_t;
 
 typedef struct {
+    age_group_multipliers_t age_group_multipliers[AGE_GROUP_AMOUNT];
     unsigned int population_count;
     unsigned int start_simulation_seed;
     unsigned int transmission_probability;
@@ -108,7 +115,7 @@ int EdgeExists(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 int RandomProbability(model_parameters_t* parameters);
 int RandomInt(model_parameters_t* parameters, int min, int max);
 
-unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge);
+unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge, node_t** susceptible_node);
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 

@@ -28,6 +28,10 @@ static void initialize_parameters_state(void)
     if (menu->initialized) {
         return;
     }
+    menu->config.age_group_multipliers [Child] = (age_group_multipliers_t){.transmission_multiplier = 1.25f, .recovery_multiplier = 1.5f};
+    menu->config.age_group_multipliers [Young] = (age_group_multipliers_t){.transmission_multiplier = 1.15f, .recovery_multiplier = 1.25f};
+    menu->config.age_group_multipliers [Adult] = (age_group_multipliers_t){.transmission_multiplier = 1.f, .recovery_multiplier = 1.f};
+    menu->config.age_group_multipliers [Senior] = (age_group_multipliers_t){.transmission_multiplier = 0.85f, .recovery_multiplier = 0.5f};
     menu->config.population_count = 50;
     menu->config.start_simulation_seed = 0;
     menu->config.transmission_probability = 100;
@@ -503,10 +507,11 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         struct nk_vec2 start = world_to_tex(menu->node_positions[edge->node_a->id], menu);
         struct nk_vec2 end = world_to_tex(menu->node_positions[edge->node_b->id], menu);
         float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
+        node_t* _node;
         SDL_FColor color = edge->successful_transmission == tick-1 ? nk_color_to_sdl(menu->edge_transmission_color) :
             edge->node_a->compartment + edge->node_b->compartment == 1 ?
             sdl_color_lerp(nk_color_to_sdl(menu->edge_gradient_color[0]), nk_color_to_sdl(menu->edge_gradient_color[1]),
-                (float)CalculateTransmissionProbability(gui->model_params, edge)/(float)PROBABILITY_FACTOR * 2.f)
+                (float)CalculateTransmissionProbability(gui->model_params, edge,&_node)/(float)PROBABILITY_FACTOR * 2.f)
             : nk_color_to_sdl(menu->edge_default_color);
         sdl_draw_line(gui->renderer, start.x, start.y, end.x, end.y, thickness, color);
     }
