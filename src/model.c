@@ -17,6 +17,12 @@ const char* compartment_names[] = {
     "Infected",
     "Recovered"
 };
+const char* age_group_names[] = {
+    "Child",
+    "Young",
+    "Adult",
+    "Senior",
+};
 
 model_parameters_t GenerateParameters(model_config_t config) {
     model_parameters_t parameters;
@@ -44,7 +50,7 @@ model_parameters_t GenerateParameters(model_config_t config) {
     return parameters;
 }
 
-node_t CreateNode(model_parameters_t* parameters, unsigned int id) {
+node_t CreateNode(model_parameters_t* parameters, unsigned int id,age_group_e age_group) {
     node_t node;
     node.id = id;
     node.last_infected_tick = -1;
@@ -52,6 +58,7 @@ node_t CreateNode(model_parameters_t* parameters, unsigned int id) {
     node.infection_count = 0;
     node.recovery_count = 0;
     node.compartment = Susceptible;
+    node.age_group = age_group;
     node.edges = NULL;
     node.edge_count = 0;
     return node;
@@ -317,7 +324,7 @@ void InitializeModel(model_parameters_t* parameters) {
 
     parameters->snapshot.node_array = malloc(sizeof(node_t)*parameters->config.population_count);
     for (int i = 0; i < parameters->config.population_count; i++) {
-        parameters->snapshot.node_array[i] = CreateNode(parameters, parameters->snapshot.node_count++);
+        parameters->snapshot.node_array[i] = CreateNode(parameters, parameters->snapshot.node_count++,RandomInt(parameters,0,AGE_GROUP_AMOUNT));
     }
 
     int infected_count = 0;

@@ -9,17 +9,26 @@
 #define PROBABILITY_FACTOR 1000
 
 #define COMPARTMENT_AMOUNT 3
+#define AGE_GROUP_AMOUNT 4
 typedef enum {
     Susceptible = 0,
     Infected = 1,
     Recovered = 2
 } compartment_e;
 
-extern const char* compartment_names[];
+typedef enum {
+    Child = 0,
+    Young = 1,
+    Adult = 2,
+    Senior = 3,
+} age_group_e;
 
+extern const char* compartment_names[];
+extern const char* age_group_names[];
 typedef struct {
     unsigned int id;
     compartment_e compartment;
+    age_group_e age_group;
     int last_infected_tick;
     int last_recovered_tick;
     int infection_count;
@@ -27,6 +36,8 @@ typedef struct {
     int edge_count;
     int* edges; // indices into model_parameters_t.snapshot.edge_array
 } node_t;
+
+
 
 typedef struct {
     node_t* node_a;
@@ -83,7 +94,7 @@ typedef struct {
 
 
 model_parameters_t GenerateParameters(model_config_t config);
-node_t CreateNode(model_parameters_t* parameters, unsigned int id);
+node_t CreateNode(model_parameters_t* parameters, unsigned int id, age_group_e age_group);
 edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b);
 int AddEdge(model_parameters_t* parameters, edge_t edge);
 int RemoveEdge(model_parameters_t* parameters, edge_t* edge);
