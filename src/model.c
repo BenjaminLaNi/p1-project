@@ -315,6 +315,10 @@ void ApplyNodeChanges(model_parameters_t* parameters)
 {
 
 }
+unsigned int CalculateEdgeProbability(model_parameters_t* parameters, node_t* node) {
+    float age_multiplier = parameters->config.age_group_multipliers[node->age_group].edge_multiplier;
+    return (unsigned int)((float)parameters->config.initial_edge_probability * age_multiplier);
+}
 
 void InitializeModel(model_parameters_t* parameters) {
     if (parameters->config.start_simulation_seed == 0) {
@@ -352,7 +356,7 @@ void InitializeModel(model_parameters_t* parameters) {
         target_degree[i] = parameters->config.min_edges;
         for (int j = 0; j < extra_edges; j++)
         {
-            if (RandomProbability(parameters) < parameters->config.initial_edge_probability)
+            if (RandomProbability(parameters) < CalculateEdgeProbability(parameters, &parameters->snapshot.node_array[i]))
                 target_degree[i] += 1;
         }
         total_stubs += target_degree[i];

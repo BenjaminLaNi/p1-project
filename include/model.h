@@ -50,6 +50,7 @@ typedef struct {
 typedef struct {
     float transmission_multiplier;
     float recovery_multiplier;
+    float edge_multiplier;
 } age_group_multipliers_t;
 
 
@@ -117,6 +118,7 @@ int RandomInt(model_parameters_t* parameters, int min, int max);
 
 unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge, node_t** susceptible_node);
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);
+unsigned int CalculateEdgeProbability(model_parameters_t* parameters, node_t* node);
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 
 void EdgeTick(model_parameters_t* parameters, edge_t* edge);
