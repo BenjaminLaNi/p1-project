@@ -66,6 +66,7 @@ SDL_FColor sdl_color_lerp(SDL_FColor a, SDL_FColor b, float t);
 void simulation_menu(struct gui *gui);
 void parameters_menu(struct gui *gui);
 void controls_menu(struct gui *gui);
+void statistics_menu(struct gui* gui);
 void initialize_simulation_state();
 void build_simulation_texture(struct gui* gui, struct nk_rect total_space);
 void graph_view_build(graph_menu_t* menu, model_parameters_t* parameters, struct nk_rect area);

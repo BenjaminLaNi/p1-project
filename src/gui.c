@@ -20,7 +20,7 @@ char *nk_sdl_dtoa(char *str, double d)
     return str;
 }
 
-#define WINDOW_WIDTH 1200
+#define WINDOW_WIDTH 1275
 #define WINDOW_HEIGHT 800
 #define WINDOW_TITLE "Epidemic Model"
 
@@ -28,14 +28,15 @@ static void gui_setup_font(gui_t *gui, float font_scale)
 {
     struct nk_font_atlas *atlas;
     struct nk_font_config config = nk_font_config(0);
-    struct nk_font *font;
 
     atlas = nk_sdl_font_stash_begin(gui->ctx);
-    font = nk_font_atlas_add_default(atlas, 13.0f * font_scale, &config);
+    gui->regular_font = nk_font_atlas_add_default(atlas, 13.0f * font_scale, &config);
+    gui->larger_font = nk_font_atlas_add_default(atlas, 20 * font_scale, &config);
     nk_sdl_font_stash_end(gui->ctx);
 
-    font->handle.height /= font_scale;
-    nk_style_set_font(gui->ctx, &font->handle);
+    gui->regular_font->handle.height /= font_scale;
+    gui->larger_font->handle.height /= font_scale;
+    nk_style_set_font(gui->ctx, &gui->regular_font->handle);
     gui->aa = NK_ANTI_ALIASING_ON;
 }
 
@@ -51,11 +52,17 @@ static void gui_draw(gui_t *gui)
     }
     nk_end(ctx);
 
-    if (nk_begin(ctx, "Model Parameters", nk_rect(950, 25, 225, 750),
+    if (nk_begin(ctx, "Configuration", nk_rect(950, 25, 300, 525),
                  NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE))
     {
         parameters_menu(gui);
+    }
+    nk_end(ctx);
+
+    if (nk_begin(ctx, "Statistics", nk_rect(950, 560, 300, 215), NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
+                 NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE)) {
+        statistics_menu(gui);
     }
     nk_end(ctx);
 
@@ -117,6 +124,7 @@ gui_t *gui_create(void)
 
     gui->ctx = nk_sdl_init(gui->window, gui->renderer, nk_sdl_allocator());
     gui->playback = playback_create(SDL_GetTicksNS());
+    gui->multiplier_popup = nk_false;
     gui_setup_font(gui, font_scale);
     nk_input_begin(gui->ctx);
     return gui;
@@ -158,6 +166,7 @@ void gui_destroy(gui_t *gui)
 
 int gui_handle_event(gui_t *gui, SDL_Event *event)
 {
+    gui->space_down = nk_false;
     switch (event->type) {
     case SDL_EVENT_QUIT:
         return 0;
@@ -165,6 +174,8 @@ int gui_handle_event(gui_t *gui, SDL_Event *event)
         if (event->key.key == SDLK_Q && (event->key.mod & SDL_KMOD_CTRL)) {
             return 0;
         }
+        if (event->key.key == SDLK_SPACE)
+            gui->space_down = nk_true;
         break;
     case SDL_EVENT_PINCH_UPDATE:
         if (event->pinch.scale > 0.f)

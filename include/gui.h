@@ -16,9 +16,14 @@ typedef struct gui {
     SDL_Renderer *renderer;
     struct nk_context *ctx;
     model_parameters_t *model_params;
+    struct nk_font* regular_font;
+    struct nk_font* larger_font;
     playback_t playback;
     float pinch_scale;
     enum nk_anti_aliasing aa;
+    nk_bool multiplier_popup;
+    nk_bool space_down;
+    nk_bool space_handled;
 } gui_t;
 
 gui_t *gui_create(void);

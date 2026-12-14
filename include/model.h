@@ -9,17 +9,26 @@
 #define PROBABILITY_FACTOR 1000
 
 #define COMPARTMENT_AMOUNT 3
+#define AGE_GROUP_AMOUNT 4
 typedef enum {
     Susceptible = 0,
     Infected = 1,
     Recovered = 2
 } compartment_e;
 
-extern const char* compartment_names[];
+typedef enum {
+    Child = 0,
+    Young = 1,
+    Adult = 2,
+    Senior = 3,
+} age_group_e;
 
+extern const char* compartment_names[];
+extern const char* age_group_names[];
 typedef struct {
     unsigned int id;
     compartment_e compartment;
+    age_group_e age_group;
     int last_infected_tick;
     int last_recovered_tick;
     int infection_count;
@@ -28,6 +37,8 @@ typedef struct {
     int* edges; // indices into model_parameters_t.snapshot.edge_array
 } node_t;
 
+
+
 typedef struct {
     node_t* node_a;
     node_t* node_b;
@@ -35,6 +46,13 @@ typedef struct {
     unsigned int id;
     unsigned int start_tick;
 } edge_t;
+
+typedef struct {
+    float transmission_multiplier;
+    float recovery_multiplier;
+    float edge_multiplier;
+} age_group_multipliers_t;
+
 
 typedef struct {
     int eradicated_tick;
@@ -49,6 +67,7 @@ typedef struct {
 } model_stats_t;
 
 typedef struct {
+    age_group_multipliers_t age_group_multipliers[AGE_GROUP_AMOUNT];
     unsigned int population_count;
     unsigned int start_simulation_seed;
     unsigned int transmission_probability;
@@ -83,7 +102,7 @@ typedef struct {
 
 
 model_parameters_t GenerateParameters(model_config_t config);
-node_t CreateNode(model_parameters_t* parameters, unsigned int id);
+node_t CreateNode(model_parameters_t* parameters, unsigned int id, age_group_e age_group);
 edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b);
 int AddEdge(model_parameters_t* parameters, edge_t edge);
 int RemoveEdge(model_parameters_t* parameters, edge_t* edge);
@@ -97,8 +116,9 @@ int EdgeExists(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 int RandomProbability(model_parameters_t* parameters);
 int RandomInt(model_parameters_t* parameters, int min, int max);
 
-unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge);
+unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge, node_t** susceptible_node);
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);
+unsigned int CalculateEdgeProbability(model_parameters_t* parameters, node_t* node);
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
 
 void EdgeTick(model_parameters_t* parameters, edge_t* edge);

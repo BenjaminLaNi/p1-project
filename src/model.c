@@ -17,6 +17,12 @@ const char* compartment_names[] = {
     "Infected",
     "Recovered"
 };
+const char* age_group_names[] = {
+    "Child",
+    "Young",
+    "Adult",
+    "Senior",
+};
 
 model_parameters_t GenerateParameters(model_config_t config) {
     model_parameters_t parameters;
@@ -44,7 +50,7 @@ model_parameters_t GenerateParameters(model_config_t config) {
     return parameters;
 }
 
-node_t CreateNode(model_parameters_t* parameters, unsigned int id) {
+node_t CreateNode(model_parameters_t* parameters, unsigned int id,age_group_e age_group) {
     node_t node;
     node.id = id;
     node.last_infected_tick = -1;
@@ -52,6 +58,7 @@ node_t CreateNode(model_parameters_t* parameters, unsigned int id) {
     node.infection_count = 0;
     node.recovery_count = 0;
     node.compartment = Susceptible;
+    node.age_group = age_group;
     node.edges = NULL;
     node.edge_count = 0;
     return node;
@@ -194,8 +201,18 @@ int RandomInt(model_parameters_t* parameters, int min, int max) {
     return r;
 }
 
-unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge) {
-    return parameters->config.transmission_probability;
+unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge,node_t** susceptible_node) {
+    if (edge->node_a->compartment == Infected)
+    {
+        *susceptible_node = edge->node_b;
+    }
+    else
+    {
+        *susceptible_node = edge->node_a;
+    }
+
+    float age_multiplier = parameters->config.age_group_multipliers[(*susceptible_node)->age_group].transmission_multiplier;
+    return (unsigned int)((float)parameters->config.transmission_probability *age_multiplier);
 }
 
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
@@ -205,10 +222,11 @@ unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t
     int delta_time = parameters->snapshot.current_tick - node->last_infected_tick;
     if (delta_time < min_ticks)
         return 0;
-    double multiplier = 1.0;
+    float age_multiplier = parameters->config.age_group_multipliers[node->age_group].recovery_multiplier;
+    double time_multiplier = 1.0;
     if (min_ticks > 0)
-        multiplier = (double)delta_time / (2.0 * (double)min_ticks);
-    return parameters->config.recovery_probability * multiplier;
+        time_multiplier = (double)delta_time / (2.0 * (double)min_ticks);
+    return (unsigned int)((float)parameters->config.recovery_probability * time_multiplier * age_multiplier);
 }
 
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {
@@ -233,21 +251,12 @@ void EdgeTick(model_parameters_t* parameters, edge_t* edge) {
         return;
     }
     node_t* susceptible_node;
-    node_t* infected_node;
-    if (edge->node_a->compartment == Infected)
-    {
-        infected_node = edge->node_a;
-        susceptible_node = edge->node_b;
-    }
-    else
-    {
-        infected_node = edge->node_b;
-        susceptible_node = edge->node_a;
-    }
+
+
 
     int rng = RandomProbability(parameters);
     parameters->snapshot.model_stats.transmission_attempts++;
-    if (rng < CalculateTransmissionProbability(parameters, edge))
+    if (rng < CalculateTransmissionProbability(parameters, edge, &susceptible_node))
     {
         edge->successful_transmission = (int)parameters->snapshot.current_tick;
         parameters->snapshot.model_stats.transmission_successes++;
@@ -306,6 +315,10 @@ void ApplyNodeChanges(model_parameters_t* parameters)
 {
 
 }
+unsigned int CalculateEdgeProbability(model_parameters_t* parameters, node_t* node) {
+    float age_multiplier = parameters->config.age_group_multipliers[node->age_group].edge_multiplier;
+    return (unsigned int)((float)parameters->config.initial_edge_probability * age_multiplier);
+}
 
 void InitializeModel(model_parameters_t* parameters) {
     if (parameters->config.start_simulation_seed == 0) {
@@ -317,7 +330,7 @@ void InitializeModel(model_parameters_t* parameters) {
 
     parameters->snapshot.node_array = malloc(sizeof(node_t)*parameters->config.population_count);
     for (int i = 0; i < parameters->config.population_count; i++) {
-        parameters->snapshot.node_array[i] = CreateNode(parameters, parameters->snapshot.node_count++);
+        parameters->snapshot.node_array[i] = CreateNode(parameters, parameters->snapshot.node_count++,RandomInt(parameters,0,AGE_GROUP_AMOUNT));
     }
 
     int infected_count = 0;
@@ -343,7 +356,7 @@ void InitializeModel(model_parameters_t* parameters) {
         target_degree[i] = parameters->config.min_edges;
         for (int j = 0; j < extra_edges; j++)
         {
-            if (RandomProbability(parameters) < parameters->config.initial_edge_probability)
+            if (RandomProbability(parameters) < CalculateEdgeProbability(parameters, &parameters->snapshot.node_array[i]))
                 target_degree[i] += 1;
         }
         total_stubs += target_degree[i];
@@ -469,7 +482,7 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
     for (int i = 0; i < dest->node_count; i++)
     {
         node_t* node = &src->node_array[i];
-        node_t dn = {.id = node->id, .compartment = node->compartment, .last_infected_tick = node->last_infected_tick, .edge_count = node->edge_count, .edges = NULL, .last_recovered_tick = node->last_recovered_tick, .infection_count = node->infection_count, .recovery_count = node->recovery_count};
+        node_t dn = {.id = node->id, .compartment = node->compartment, .last_infected_tick = node->last_infected_tick, .edge_count = node->edge_count, .edges = NULL, .last_recovered_tick = node->last_recovered_tick, .infection_count = node->infection_count, .recovery_count = node->recovery_count, .age_group = node->age_group};
         if (dn.edge_count > 0)
         {
             dn.edges = malloc(dn.edge_count * sizeof(int));

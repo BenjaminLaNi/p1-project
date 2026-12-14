@@ -28,6 +28,10 @@ static void initialize_parameters_state(void)
     if (menu->initialized) {
         return;
     }
+    menu->config.age_group_multipliers [Child] = (age_group_multipliers_t){.transmission_multiplier = 1.25f, .recovery_multiplier = 1.5f,.edge_multiplier = 1.5f};
+    menu->config.age_group_multipliers [Young] = (age_group_multipliers_t){.transmission_multiplier = 1.15f, .recovery_multiplier = 1.25f,.edge_multiplier = 1.25f};
+    menu->config.age_group_multipliers [Adult] = (age_group_multipliers_t){.transmission_multiplier = 1.f, .recovery_multiplier = 1.f,.edge_multiplier = 1.f};
+    menu->config.age_group_multipliers [Senior] = (age_group_multipliers_t){.transmission_multiplier = 0.85f, .recovery_multiplier = 0.5f,.edge_multiplier = 0.5f};
     menu->config.population_count = 50;
     menu->config.start_simulation_seed = 0;
     menu->config.transmission_probability = 100;
@@ -196,6 +200,7 @@ void simulation_menu(gui_t *gui)
 void controls_menu(struct gui* gui)
 {
     struct nk_context* ctx = gui->ctx;
+    const struct nk_input *in = &ctx->input;
     playback_t* pb = &gui->playback;
     int model_initialized = gui->model_params && gui->model_params->snapshot.node_count > 0;
     // Timeline Row
@@ -248,7 +253,7 @@ void controls_menu(struct gui* gui)
         nk_tooltip(ctx, model_initialized ? "Step Back" : "Initialize Model First...");
     if (model_initialized && tick == 0)
         nk_widget_disable_begin(ctx);
-    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT))
+    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT) || nk_input_is_key_pressed(in, NK_KEY_LEFT))
     {
         playback_restore_snapshot(gui->model_params, pb, pb->view_tick - 1);
     }
@@ -260,14 +265,17 @@ void controls_menu(struct gui* gui)
 
     if (nk_widget_is_hovered(ctx))
         nk_tooltip(ctx, model_initialized ? pb->playing ? "Pause" : "Play" : "Initialize Model First...");
-    if (pb->playing ? nk_button_label(ctx, "||") : nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT))
+    if ((pb->playing ? nk_button_label(ctx, "||") : nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT)) || (gui->space_down && !gui->space_handled))
     {
         pb->playing = !pb->playing;
+        gui->space_handled = nk_true;
     }
+    if (gui->space_handled && !gui->space_down)
+        gui->space_handled = nk_false;
 
     if (nk_widget_is_hovered(ctx))
         nk_tooltip(ctx, model_initialized ? "Step Forward" : "Initialize Model First...");
-    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT))
+    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT) || nk_input_is_key_pressed(in, NK_KEY_RIGHT))
     {
         playback_advance_tick(gui->model_params, pb);
     }
@@ -296,6 +304,42 @@ void parameters_menu(gui_t *gui)
     config_property(ctx, "Count", &config->population_count, 2, 3000, 1);
     config_property(ctx, "Patient zero", &config->patient_zero_count, 1, 200, 1);
     config_property(ctx, "Seed (0=random)", &config->start_simulation_seed, 0, 999999, 1);
+    if (nk_button_symbol_label(ctx, NK_SYMBOL_HAMBURGER, "Age Groups", NK_TEXT_RIGHT)) {
+        gui->multiplier_popup = !gui->multiplier_popup;
+    }
+    if (gui->multiplier_popup) {
+        if (nk_popup_begin(ctx, NK_POPUP_STATIC, "Age Groups", NK_WINDOW_CLOSABLE, nk_rect(-600, 60,  800, 180))) {
+            nk_layout_row_template_begin(ctx, 20);
+            nk_layout_row_template_push_static(ctx,  75);
+            nk_layout_row_template_push_dynamic(ctx);
+            nk_layout_row_template_push_dynamic(ctx);
+            nk_layout_row_template_push_dynamic(ctx);
+            nk_layout_row_template_end(ctx);
+
+            nk_label(ctx, age_group_names[Child], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
+            config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Child].transmission_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Child].recovery_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Child].edge_multiplier, 0.f, 3.f, 0.01f);
+
+            nk_label(ctx, age_group_names[Young], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
+            config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Young].transmission_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Young].recovery_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Young].edge_multiplier, 0.f, 3.f, 0.01f);
+
+            nk_label(ctx, age_group_names[Adult], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
+            config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Adult].transmission_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Adult].recovery_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Adult].edge_multiplier, 0.f, 3.f, 0.01f);
+
+            nk_label(ctx, age_group_names[Senior], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
+            config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Senior].transmission_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Senior].recovery_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Senior].edge_multiplier, 0.f, 3.f, 0.01f);
+            nk_popup_end(ctx);
+        }
+        else
+            gui->multiplier_popup = nk_false;
+    }
 
     nk_label(ctx, "Disease", NK_TEXT_LEFT);
     config_probability(ctx, "Transmission", &config->transmission_probability);
@@ -340,21 +384,49 @@ void parameters_menu(gui_t *gui)
     if (config->min_edges > config->max_edges) {
         config->min_edges = config->max_edges;
     }
+}
 
+void statistics_menu(struct gui *gui) {
+    struct nk_context *ctx = gui->ctx;
+    struct nk_rect total_space = nk_window_get_content_region(ctx);
+    if (gui->model_params == NULL || gui->model_params->snapshot.node_count == 0)
+    {
+        nk_layout_row_dynamic(ctx, total_space.h, 1);
+        nk_label(ctx, "Please Initialize Model...", NK_TEXT_CENTERED);
+        return;
+    }
+    const model_stats_t stats = gui->model_params->snapshot.model_stats;
+    nk_style_push_font(ctx, &gui->larger_font->handle);
+    nk_layout_row_template_begin(ctx, 22);
+    nk_layout_row_template_push_dynamic(ctx);
+    nk_layout_row_template_push_dynamic(ctx);
+    nk_layout_row_template_push_dynamic(ctx);
+    nk_layout_row_template_end(ctx);
 
+    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Susceptible], "%d", stats.susceptible_count);
+    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Infected], "%d", stats.infected_count);
+    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Recovered], "%d", stats.recovered_count);
 
-    if (gui->model_params && gui->model_params->snapshot.node_count > 0) {
-        nk_layout_row_dynamic(ctx, 20, 1);
-        nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->snapshot.current_tick);
-        nk_labelf(ctx, NK_TEXT_LEFT, "S %u  I %u  R %u",
-            gui->model_params->snapshot.model_stats.susceptible_count,
-            gui->model_params->snapshot.model_stats.infected_count,
-            gui->model_params->snapshot.model_stats.recovered_count);
-        nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->snapshot.edge_count);
-        if (gui->playback.finished && gui->playback.frontier_tick >= 0)
-        {
-            nk_labelf(ctx, NK_TEXT_CENTERED, "Eradicated at Tick %d", gui->playback.frontier_tick);
-        }
+    nk_style_pop_font(ctx);
+
+    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Susceptible]);
+    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Infected]);
+    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Recovered]);
+    nk_layout_row_dynamic(ctx, 16, 2);
+
+    nk_labelf(ctx, NK_TEXT_LEFT, "Nodes: %u", gui->model_params->snapshot.node_count);
+    nk_labelf(ctx, NK_TEXT_LEFT, "Edges: %u", gui->model_params->snapshot.edge_count);
+
+    nk_layout_row_dynamic(ctx, 16, 1);
+    float actual_infection = (float)stats.transmission_successes/(float)stats.transmission_attempts * 100.f;
+    if (stats.transmission_attempts == 0)
+        actual_infection = 0.f;
+    float average_infected_ticks = (float)stats.total_elapsed_infected_time/(float)(gui->model_params->snapshot.node_count - stats.susceptible_count);
+    nk_labelf(ctx, NK_TEXT_LEFT, "Real inf. rate: %.2f%%", actual_infection);
+    nk_labelf(ctx, NK_TEXT_LEFT, "Avg. inf. dur.: %.2f ticks", average_infected_ticks);
+    if (gui->playback.finished && gui->playback.frontier_tick >= 0)
+    {
+        nk_labelf(ctx, NK_TEXT_CENTERED, "Eradicated at Tick %d", gui->playback.frontier_tick);
     }
 }
 
@@ -503,10 +575,11 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         struct nk_vec2 start = world_to_tex(menu->node_positions[edge->node_a->id], menu);
         struct nk_vec2 end = world_to_tex(menu->node_positions[edge->node_b->id], menu);
         float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
+        node_t* _node;
         SDL_FColor color = edge->successful_transmission == tick-1 ? nk_color_to_sdl(menu->edge_transmission_color) :
             edge->node_a->compartment + edge->node_b->compartment == 1 ?
             sdl_color_lerp(nk_color_to_sdl(menu->edge_gradient_color[0]), nk_color_to_sdl(menu->edge_gradient_color[1]),
-                (float)CalculateTransmissionProbability(gui->model_params, edge)/(float)PROBABILITY_FACTOR * 2.f)
+                (float)CalculateTransmissionProbability(gui->model_params, edge,&_node)/(float)PROBABILITY_FACTOR * 2.f)
             : nk_color_to_sdl(menu->edge_default_color);
         sdl_draw_line(gui->renderer, start.x, start.y, end.x, end.y, thickness, color);
     }
