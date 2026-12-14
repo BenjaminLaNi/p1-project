@@ -553,16 +553,18 @@ SDL_FColor sdl_color_lerp(SDL_FColor a, SDL_FColor b, float t)
 
 void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
 {
-    struct nk_context *ctx = gui->ctx;
-    float font_scale = SDL_GetWindowDisplayScale(gui->window);
-    if (font_scale <= 0.0f) {
-        font_scale = 1.0f;
-    }
+    (void)total_space;
     graph_menu_t* menu = &simulation_menu_state;
     SDL_Texture* tex = menu->tex;
+    float window_scale_x = 1.0f;
+    float window_scale_y = 1.0f;
 
-    SDL_SetRenderScale(gui->renderer, 1.0f, 1.0f);
+    /* SDL_SetRenderScale applies to the current target only. The window and
+     * this texture keep separate scales, so the 1x pixel scale has to be set
+     * after the target switch or it overwrites the window DPI scale. */
+    SDL_GetRenderScale(gui->renderer, &window_scale_x, &window_scale_y);
     SDL_SetRenderTarget(gui->renderer, tex);
+    SDL_SetRenderScale(gui->renderer, 1.0f, 1.0f);
 
     SDL_SetRenderDrawColor(gui->renderer, 30, 30, 36, 255);
     SDL_RenderClear(gui->renderer);
@@ -600,8 +602,8 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
     }
 
 
-    SDL_SetRenderScale(gui->renderer, font_scale, font_scale);
     SDL_SetRenderTarget(gui->renderer, NULL);
+    SDL_SetRenderScale(gui->renderer, window_scale_x, window_scale_y);
     simulation_menu_state.should_rebuild_texture = nk_false;
 }
 
