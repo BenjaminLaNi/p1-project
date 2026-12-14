@@ -200,6 +200,7 @@ void simulation_menu(gui_t *gui)
 void controls_menu(struct gui* gui)
 {
     struct nk_context* ctx = gui->ctx;
+    const struct nk_input *in = &ctx->input;
     playback_t* pb = &gui->playback;
     int model_initialized = gui->model_params && gui->model_params->snapshot.node_count > 0;
     // Timeline Row
@@ -252,7 +253,7 @@ void controls_menu(struct gui* gui)
         nk_tooltip(ctx, model_initialized ? "Step Back" : "Initialize Model First...");
     if (model_initialized && tick == 0)
         nk_widget_disable_begin(ctx);
-    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT))
+    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_LEFT) || nk_input_is_key_pressed(in, NK_KEY_LEFT))
     {
         playback_restore_snapshot(gui->model_params, pb, pb->view_tick - 1);
     }
@@ -264,14 +265,17 @@ void controls_menu(struct gui* gui)
 
     if (nk_widget_is_hovered(ctx))
         nk_tooltip(ctx, model_initialized ? pb->playing ? "Pause" : "Play" : "Initialize Model First...");
-    if (pb->playing ? nk_button_label(ctx, "||") : nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT))
+    if ((pb->playing ? nk_button_label(ctx, "||") : nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT)) || (gui->space_down && !gui->space_handled))
     {
         pb->playing = !pb->playing;
+        gui->space_handled = nk_true;
     }
+    if (gui->space_handled && !gui->space_down)
+        gui->space_handled = nk_false;
 
     if (nk_widget_is_hovered(ctx))
         nk_tooltip(ctx, model_initialized ? "Step Forward" : "Initialize Model First...");
-    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT))
+    if (nk_button_symbol(ctx, NK_SYMBOL_CHEVRON_RIGHT) || nk_input_is_key_pressed(in, NK_KEY_RIGHT))
     {
         playback_advance_tick(gui->model_params, pb);
     }

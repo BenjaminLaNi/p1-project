@@ -166,6 +166,7 @@ void gui_destroy(gui_t *gui)
 
 int gui_handle_event(gui_t *gui, SDL_Event *event)
 {
+    gui->space_down = nk_false;
     switch (event->type) {
     case SDL_EVENT_QUIT:
         return 0;
@@ -173,6 +174,8 @@ int gui_handle_event(gui_t *gui, SDL_Event *event)
         if (event->key.key == SDLK_Q && (event->key.mod & SDL_KMOD_CTRL)) {
             return 0;
         }
+        if (event->key.key == SDLK_SPACE)
+            gui->space_down = nk_true;
         break;
     case SDL_EVENT_PINCH_UPDATE:
         if (event->pinch.scale > 0.f)

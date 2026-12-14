@@ -22,6 +22,8 @@ typedef struct gui {
     float pinch_scale;
     enum nk_anti_aliasing aa;
     nk_bool multiplier_popup;
+    nk_bool space_down;
+    nk_bool space_handled;
 } gui_t;
 
 gui_t *gui_create(void);
