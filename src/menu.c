@@ -300,7 +300,7 @@ void parameters_menu(gui_t *gui)
     config_property(ctx, "Count", &config->population_count, 2, 3000, 1);
     config_property(ctx, "Patient zero", &config->patient_zero_count, 1, 200, 1);
     config_property(ctx, "Seed (0=random)", &config->start_simulation_seed, 0, 999999, 1);
-    if (nk_button_symbol_label(ctx, NK_SYMBOL_HAMBURGER, "Age Groups", NK_RIGHT)) {
+    if (nk_button_symbol_label(ctx, NK_SYMBOL_HAMBURGER, "Age Groups", NK_TEXT_RIGHT)) {
         gui->multiplier_popup = !gui->multiplier_popup;
     }
     if (gui->multiplier_popup) {

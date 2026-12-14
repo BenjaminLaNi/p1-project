@@ -51,7 +51,7 @@ static void gui_draw(gui_t *gui)
     }
     nk_end(ctx);
 
-    if (nk_begin(ctx, "Model Parameters", nk_rect(950, 25, 225, 750),
+    if (nk_begin(ctx, "Configuration", nk_rect(950, 25, 225, 750),
                  NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE))
     {
