@@ -380,21 +380,49 @@ void parameters_menu(gui_t *gui)
     if (config->min_edges > config->max_edges) {
         config->min_edges = config->max_edges;
     }
+}
 
+void statistics_menu(struct gui *gui) {
+    struct nk_context *ctx = gui->ctx;
+    struct nk_rect total_space = nk_window_get_content_region(ctx);
+    if (gui->model_params == NULL || gui->model_params->snapshot.node_count == 0)
+    {
+        nk_layout_row_dynamic(ctx, total_space.h, 1);
+        nk_label(ctx, "Please Initialize Model...", NK_TEXT_CENTERED);
+        return;
+    }
+    const model_stats_t stats = gui->model_params->snapshot.model_stats;
+    nk_style_push_font(ctx, &gui->larger_font->handle);
+    nk_layout_row_template_begin(ctx, 22);
+    nk_layout_row_template_push_dynamic(ctx);
+    nk_layout_row_template_push_dynamic(ctx);
+    nk_layout_row_template_push_dynamic(ctx);
+    nk_layout_row_template_end(ctx);
 
+    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Susceptible], "%d", stats.susceptible_count);
+    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Infected], "%d", stats.infected_count);
+    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Recovered], "%d", stats.recovered_count);
 
-    if (gui->model_params && gui->model_params->snapshot.node_count > 0) {
-        nk_layout_row_dynamic(ctx, 20, 1);
-        nk_labelf(ctx, NK_TEXT_LEFT, "Tick %u", gui->model_params->snapshot.current_tick);
-        nk_labelf(ctx, NK_TEXT_LEFT, "S %u  I %u  R %u",
-            gui->model_params->snapshot.model_stats.susceptible_count,
-            gui->model_params->snapshot.model_stats.infected_count,
-            gui->model_params->snapshot.model_stats.recovered_count);
-        nk_labelf(ctx, NK_TEXT_LEFT, "Edges %u", gui->model_params->snapshot.edge_count);
-        if (gui->playback.finished && gui->playback.frontier_tick >= 0)
-        {
-            nk_labelf(ctx, NK_TEXT_CENTERED, "Eradicated at Tick %d", gui->playback.frontier_tick);
-        }
+    nk_style_pop_font(ctx);
+
+    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Susceptible]);
+    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Infected]);
+    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Recovered]);
+    nk_layout_row_dynamic(ctx, 16, 2);
+
+    nk_labelf(ctx, NK_TEXT_LEFT, "Nodes: %u", gui->model_params->snapshot.node_count);
+    nk_labelf(ctx, NK_TEXT_LEFT, "Edges: %u", gui->model_params->snapshot.edge_count);
+
+    nk_layout_row_dynamic(ctx, 16, 1);
+    float actual_infection = (float)stats.transmission_successes/(float)stats.transmission_attempts * 100.f;
+    if (stats.transmission_attempts == 0)
+        actual_infection = 0.f;
+    float average_infected_ticks = (float)stats.total_elapsed_infected_time/(float)(gui->model_params->snapshot.node_count - stats.susceptible_count);
+    nk_labelf(ctx, NK_TEXT_LEFT, "Real inf. rate: %.2f%%", actual_infection);
+    nk_labelf(ctx, NK_TEXT_LEFT, "Avg. inf. dur.: %.2f ticks", average_infected_ticks);
+    if (gui->playback.finished && gui->playback.frontier_tick >= 0)
+    {
+        nk_labelf(ctx, NK_TEXT_CENTERED, "Eradicated at Tick %d", gui->playback.frontier_tick);
     }
 }
 
