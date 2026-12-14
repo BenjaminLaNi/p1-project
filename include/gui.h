@@ -19,6 +19,7 @@ typedef struct gui {
     playback_t playback;
     float pinch_scale;
     enum nk_anti_aliasing aa;
+    nk_bool multiplier_popup;
 } gui_t;
 
 gui_t *gui_create(void);

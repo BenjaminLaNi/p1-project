@@ -300,6 +300,42 @@ void parameters_menu(gui_t *gui)
     config_property(ctx, "Count", &config->population_count, 2, 3000, 1);
     config_property(ctx, "Patient zero", &config->patient_zero_count, 1, 200, 1);
     config_property(ctx, "Seed (0=random)", &config->start_simulation_seed, 0, 999999, 1);
+    if (nk_button_symbol_label(ctx, NK_SYMBOL_HAMBURGER, "Age Groups", NK_RIGHT)) {
+        gui->multiplier_popup = !gui->multiplier_popup;
+    }
+    if (gui->multiplier_popup) {
+        if (nk_popup_begin(ctx, NK_POPUP_STATIC, "Age Groups", NK_WINDOW_CLOSABLE, nk_rect(-600, 60,  800, 180))) {
+            nk_layout_row_template_begin(ctx, 20);
+            nk_layout_row_template_push_static(ctx,  75);
+            nk_layout_row_template_push_dynamic(ctx);
+            nk_layout_row_template_push_dynamic(ctx);
+            nk_layout_row_template_push_dynamic(ctx);
+            nk_layout_row_template_end(ctx);
+
+            nk_label(ctx, age_group_names[Child], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
+            config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Child].transmission_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Child].recovery_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Child].edge_multiplier, 0.f, 3.f, 0.01f);
+
+            nk_label(ctx, age_group_names[Young], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
+            config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Young].transmission_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Young].recovery_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Young].edge_multiplier, 0.f, 3.f, 0.01f);
+
+            nk_label(ctx, age_group_names[Adult], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
+            config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Adult].transmission_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Adult].recovery_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Adult].edge_multiplier, 0.f, 3.f, 0.01f);
+
+            nk_label(ctx, age_group_names[Senior], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
+            config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Senior].transmission_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Senior].recovery_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Senior].edge_multiplier, 0.f, 3.f, 0.01f);
+            nk_popup_end(ctx);
+        }
+        else
+            gui->multiplier_popup = nk_false;
+    }
 
     nk_label(ctx, "Disease", NK_TEXT_LEFT);
     config_probability(ctx, "Transmission", &config->transmission_probability);

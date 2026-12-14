@@ -117,6 +117,7 @@ gui_t *gui_create(void)
 
     gui->ctx = nk_sdl_init(gui->window, gui->renderer, nk_sdl_allocator());
     gui->playback = playback_create(SDL_GetTicksNS());
+    gui->multiplier_popup = nk_false;
     gui_setup_font(gui, font_scale);
     nk_input_begin(gui->ctx);
     return gui;
