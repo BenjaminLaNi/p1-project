@@ -200,10 +200,12 @@ void simulation_menu(gui_t *gui)
             if (nk_contextual_item_symbol_label(ctx, menu->zoom_radius_effect ? NK_SYMBOL_X : NK_SYMBOL_NONE, " Zoom Affects Node Size", NK_TEXT_RIGHT))
             {
                 menu->zoom_radius_effect = !menu->zoom_radius_effect;
+                menu->should_rebuild_texture = nk_true;
             }
             if (nk_contextual_item_symbol_label(ctx, menu->show_text ? NK_SYMBOL_X : NK_SYMBOL_NONE, "Show Node Group Label", NK_TEXT_RIGHT))
             {
                 menu->show_text = !menu->show_text;
+                menu->should_rebuild_texture = nk_true;
             }
             nk_contextual_end(ctx);
         }
@@ -506,14 +508,56 @@ void inspector_menu(struct gui *gui) {
 
         float recovery_prob = (float)CalculateRecoveryProbability(gui->model_params, node) / PROBABILITY_FACTOR;
         int degree = node->edge_count;
-        nk_layout_row_dynamic(ctx, 16, 2);
+        int infection_duration = node->compartment == Infected ? (int)gui->model_params->snapshot.current_tick - node->last_infected_tick : node->compartment == Recovered ? node->last_recovered_tick - node->last_infected_tick : -1;
         if (node->compartment == Infected)
+        {
             nk_labelf(ctx, NK_TEXT_LEFT, "Recovery Prob.: %.3f", recovery_prob);
+        }
         else
+        {
             nk_labelf(ctx, NK_TEXT_LEFT, "Recovery Prob.: n/a");
-        nk_labelf(ctx, NK_TEXT_RIGHT, "Degree: %d", degree);
+        }
+        if (infection_duration != -1)
+        {
+            nk_labelf(ctx, NK_TEXT_LEFT, "Infection Duration: %d", infection_duration);
+        }
+        else
+        {
+            nk_labelf(ctx, NK_TEXT_LEFT, "Infection Duration: n/a");
+        }
+        nk_labelf(ctx, NK_TEXT_LEFT, "Degree: %d", degree);
+
+        nk_labelf(ctx, NK_TEXT_LEFT, "Neighbors:");
+        for (int i = 0; i < node->edge_count; i++)
+        {
+            edge_t* e = &gui->model_params->snapshot.edge_array[node->edges[i]];
+            node_t* neighbor = e->node_a->id == node->id ? e->node_b : e->node_a;
+            nk_labelf_colored(ctx, NK_TEXT_LEFT, menu->node_colors[neighbor->compartment], "%d: %s (%s)", neighbor->id, compartment_names[neighbor->compartment], age_group_names[neighbor->age_group]);
+        }
         break;
     case SELECTION_EDGE:
+        edge_t* edge = &gui->model_params->snapshot.edge_array[menu->selected_id];
+        node_t* a = edge->node_a;
+        node_t* b = edge->node_b;
+        nk_layout_row_dynamic(ctx, 22, 1);
+        nk_labelf_colored(ctx, NK_TEXT_LEFT, nk_rgb(255, 255, 255), "Selected Edge %d <--> %d", a->id, b->id);
+
+        nk_layout_row_dynamic(ctx, 16, 1);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Edge ID: %d", edge->id);
+        nk_labelf_colored(ctx, NK_TEXT_LEFT, menu->node_colors[a->compartment], "Node %d: %s (%s)", a->id, compartment_names[a->compartment], age_group_names[a->age_group]);
+        nk_labelf_colored(ctx, NK_TEXT_LEFT, menu->node_colors[b->compartment], "Node %d: %s (%s)", b->id, compartment_names[b->compartment], age_group_names[b->age_group]);
+        node_t* sus;
+        float trans_prob = (float)CalculateTransmissionProbability(gui->model_params, edge, &sus)/PROBABILITY_FACTOR;
+        if (a->compartment + b->compartment == 1)
+        {
+            nk_labelf(ctx, NK_TEXT_LEFT, "Transmission Probability: %.3f", trans_prob);
+        }
+        else
+        {
+            nk_labelf(ctx, NK_TEXT_LEFT, "Successful Transmission Event: %s", edge->successful_transmission > -2 ? "Yes" : "No");
+            if (edge->successful_transmission > -2)
+                nk_labelf(ctx, NK_TEXT_LEFT, "Transmission Tick: %d", edge->successful_transmission);
+        }
         break;
     default:
         nk_style_push_font(ctx, &gui->larger_font->handle);
