@@ -46,6 +46,34 @@ static void initialize_parameters_state(void)
     menu->initialized = 1;
 }
 
+void initialize_simulation_state()
+{
+    graph_menu_t* menu = &simulation_menu_state;
+    if (!menu->initialized)
+    {
+        menu->node_count = 0;
+        menu->pan = nk_vec2(0.f, 0.f);
+        menu->is_panning = nk_false;
+        menu->zoom = 1.0f;
+        menu->node_radius = 12.f;
+        menu->initialized = 1;
+        menu->last_tick = 0;
+        menu->node_colors[Susceptible] = nk_rgb(0, 255, 0);
+        menu->node_colors[Infected] = nk_rgb(255, 0, 0);
+        menu->node_colors[Recovered] = nk_rgb(0, 0, 255);
+        menu->edge_gradient_color[0] = nk_rgb(16, 163, 63);
+        menu->edge_gradient_color[1] = nk_rgb(240, 50, 7);
+        menu->edge_default_color = nk_rgb(100, 100, 100);
+        menu->edge_transmission_color = nk_rgb(255,255,255);
+        menu->node_positions = NULL;
+        menu->node_bounds = nk_rect(0, 0, 0, 0);
+        menu->zoom_radius_effect = nk_true;
+        menu->tex = NULL;
+        menu->should_rebuild_texture = nk_true;
+        menu->show_text = nk_true;
+    }
+}
+
 static void config_property(struct nk_context *ctx, const char *name, unsigned int *value, int min, int max, int step)
 {
     int tmp = (int)*value;
@@ -141,6 +169,10 @@ void simulation_menu(gui_t *gui)
             if (nk_contextual_item_symbol_label(ctx, menu->zoom_radius_effect ? NK_SYMBOL_X : NK_SYMBOL_NONE, " Zoom Affects Node Size", NK_TEXT_RIGHT))
             {
                 menu->zoom_radius_effect = !menu->zoom_radius_effect;
+            }
+            if (nk_contextual_item_symbol_label(ctx, menu->show_text ? NK_SYMBOL_X : NK_SYMBOL_NONE, "Show Node Group Label", NK_TEXT_RIGHT))
+            {
+                menu->show_text = !menu->show_text;
             }
             nk_contextual_end(ctx);
         }
@@ -430,32 +462,7 @@ void statistics_menu(struct gui *gui) {
     }
 }
 
-void initialize_simulation_state()
-{
-    graph_menu_t* menu = &simulation_menu_state;
-    if (!menu->initialized)
-    {
-        menu->node_count = 0;
-        menu->pan = nk_vec2(0.f, 0.f);
-        menu->is_panning = nk_false;
-        menu->zoom = 1.0f;
-        menu->node_radius = 12.f;
-        menu->initialized = 1;
-        menu->last_tick = 0;
-        menu->node_colors[Susceptible] = nk_rgb(0, 255, 0);
-        menu->node_colors[Infected] = nk_rgb(255, 0, 0);
-        menu->node_colors[Recovered] = nk_rgb(0, 0, 255);
-        menu->edge_gradient_color[0] = nk_rgb(16, 163, 63);
-        menu->edge_gradient_color[1] = nk_rgb(240, 50, 7);
-        menu->edge_default_color = nk_rgb(100, 100, 100);
-        menu->edge_transmission_color = nk_rgb(255,255,255);
-        menu->node_positions = NULL;
-        menu->node_bounds = nk_rect(0, 0, 0, 0);
-        menu->zoom_radius_effect = nk_true;
-        menu->tex = NULL;
-        menu->should_rebuild_texture = nk_true;
-    }
-}
+
 
 struct nk_vec2 to_screen(struct nk_context* ctx, struct nk_vec2 world, const graph_menu_t* menu)
 {
@@ -607,20 +614,23 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
             col = sdl_color_lerp(col, (SDL_FColor){.r = 1, .g = 1, .b = 1, .a = 1}, 0.5f);
         sdl_draw_filled_circle(gui->renderer, center.x, center.y, r, col, CIRCLE_SEGMENTS);
 
-        // Draw label
-        SDL_Texture* label = gui->group_texts[node->age_group];
-        float lw = 0.f, lh = 0.f;
-        SDL_GetTextureSize(label, &lw, &lh);
-
-        float target_h = r * 1.2f;
-        float scale = target_h / lh;
-        float dw = lw * scale;
-        float dh = lh * scale;
-
-        // Skip if circle is smaller than label
-        if (dh >= 4.f && dw < r * 2.f)
+        if (menu->show_text)
         {
-            sdl_draw_outlined_text_texture(gui->renderer, label, center.x - dw * 0.5f, center.y - dh * 0.5f, dw, dh);
+            // Draw label
+            SDL_Texture* label = gui->group_texts[node->age_group];
+            float lw = 0.f, lh = 0.f;
+            SDL_GetTextureSize(label, &lw, &lh);
+
+            float target_h = r * 1.2f;
+            float scale = target_h / lh;
+            float dw = lw * scale;
+            float dh = lh * scale;
+
+            // Skip if circle is smaller than label
+            if (dh >= 4.f && dw < r * 2.f)
+            {
+                sdl_draw_outlined_text_texture(gui->renderer, label, center.x - dw * 0.5f, center.y - dh * 0.5f, dw, dh);
+            }
         }
     }
 

@@ -51,6 +51,7 @@ typedef struct
     nk_bool is_panning;
     nk_bool zoom_radius_effect;
     nk_bool should_rebuild_texture;
+    nk_bool show_text;
 } graph_menu_t;
 extern graph_menu_t simulation_menu_state;
 

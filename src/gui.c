@@ -108,7 +108,7 @@ static void gui_setup_font(gui_t *gui, float font_scale)
         float y = (float)LABEL_OUTLINE;
         // Set text color to black for the outline
         TTF_SetTextColor(text, 0, 0, 0, 255);
-        // if LABEL_OUTLINE is false, this will be skipped
+        // if LABEL_OUTLINE is 0, this will be skipped
         // LABEL_OUTLINE can be greater than 1 and the outline will be larger.
         if (LABEL_OUTLINE > 0)
         {
