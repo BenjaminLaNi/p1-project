@@ -28,10 +28,30 @@ static void initialize_parameters_state(void)
     if (menu->initialized) {
         return;
     }
-    menu->config.age_group_multipliers [Child] = (age_group_multipliers_t){.transmission_multiplier = 1.25f, .recovery_multiplier = 1.5f,.edge_multiplier = 1.5f,.distance_multiplier = 1.5f};
-    menu->config.age_group_multipliers [Young] = (age_group_multipliers_t){.transmission_multiplier = 1.15f, .recovery_multiplier = 1.25f,.edge_multiplier = 1.25f,.distance_multiplier = 1.2f};
-    menu->config.age_group_multipliers [Adult] = (age_group_multipliers_t){.transmission_multiplier = 1.f, .recovery_multiplier = 1.f,.edge_multiplier = 1.f,.distance_multiplier = 1.0f};
-    menu->config.age_group_multipliers [Senior] = (age_group_multipliers_t){.transmission_multiplier = 0.85f, .recovery_multiplier = 0.5f,.edge_multiplier = 0.5f,.distance_multiplier = 0.8f};
+    menu->config.age_group_multipliers [Child] = (age_group_multipliers_t){
+        .transmission_multiplier = 1.25f,
+        .recovery_multiplier = 1.5f,
+        .edge_multiplier = 1.5f,
+        .distance_multiplier = 1.5f
+    };
+    menu->config.age_group_multipliers [Young] = (age_group_multipliers_t){
+        .transmission_multiplier = 1.15f,
+        .recovery_multiplier = 1.25f,
+        .edge_multiplier = 1.25f,
+        .distance_multiplier = 1.2f
+    };
+    menu->config.age_group_multipliers [Adult] = (age_group_multipliers_t){
+        .transmission_multiplier = 1.f,
+        .recovery_multiplier = 1.f,
+        .edge_multiplier = 1.f,
+        .distance_multiplier = 1.0f
+    };
+    menu->config.age_group_multipliers [Senior] = (age_group_multipliers_t){
+        .transmission_multiplier = 0.85f,
+        .recovery_multiplier = 0.5f,
+        .edge_multiplier = 0.5f,
+        .distance_multiplier = 0.8f
+    };
     menu->config.population_count = 50;
     menu->config.start_simulation_seed = 0;
     menu->config.transmission_probability = 100;

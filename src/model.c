@@ -214,7 +214,7 @@ unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, ed
 
     float age_multiplier = parameters->config.age_group_multipliers[(*susceptible_node)->age_group].transmission_multiplier;
     float distance_multiplier = (1.f - (parameters->config.distance_effect/MAX_DISTANCE_EFFECT)) + parameters->config.distance_effect/MAX_DISTANCE_EFFECT * ((float)MAX_DISTANCE_POSSIBLE_TRANSMISSION/2.f / (float)edge->distance)/MAX_DISTANCE_EFFECT;
-    return (unsigned int)((float)parameters->config.transmission_probability * age_multiplier * distance_multiplier);
+    return clamp((unsigned int)((float)parameters->config.transmission_probability * age_multiplier * distance_multiplier), 0, PROBABILITY_FACTOR - 1);
 }
 
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
@@ -228,7 +228,7 @@ unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t
     double time_multiplier = 1.0;
     if (min_ticks > 0)
         time_multiplier = (double)delta_time / (2.0 * (double)min_ticks);
-    return (unsigned int)((float)parameters->config.recovery_probability * time_multiplier * age_multiplier);
+    return clamp((unsigned int)((float)parameters->config.recovery_probability * time_multiplier * age_multiplier), 0, PROBABILITY_FACTOR - 1);
 }
 
 int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b, unsigned int distance_cm) {
