@@ -6,14 +6,18 @@
 #define P1_PROJECT_GUI_H
 
 #include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include "model.h"
 #include "nuklear_config.h"
 #include "playback.h"
 
 typedef struct gui {
+    SDL_Texture *group_texts[AGE_GROUP_AMOUNT];
     struct nk_colorf bg;
     SDL_Window *window;
     SDL_Renderer *renderer;
+    TTF_TextEngine* text_engine;
+    TTF_Font* sdl_font;
     struct nk_context *ctx;
     model_parameters_t *model_params;
     struct nk_font* regular_font;
@@ -26,6 +30,7 @@ typedef struct gui {
     nk_bool space_handled;
 } gui_t;
 
+static TTF_Font* open_ui_font(float ptsize);
 gui_t *gui_create(void);
 void gui_destroy(gui_t *gui);
 /* Returns 0 when the window should close. */

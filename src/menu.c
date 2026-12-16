@@ -551,6 +551,13 @@ SDL_FColor sdl_color_lerp(SDL_FColor a, SDL_FColor b, float t)
     return color;
 }
 
+void sdl_draw_outlined_text_texture(SDL_Renderer* renderer, SDL_Texture* tex, float x, float y, float w, float h)
+{
+    if (!tex) return;
+    SDL_FRect dst = {x, y, w, h};
+    SDL_RenderTexture(renderer, tex, NULL, &dst);
+}
+
 void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
 {
     (void)total_space;
@@ -599,6 +606,22 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         if (tick > 1 && (((node->last_infected_tick + 1) == tick) || ((node->last_recovered_tick + 1) == tick) ))
             col = sdl_color_lerp(col, (SDL_FColor){.r = 1, .g = 1, .b = 1, .a = 1}, 0.5f);
         sdl_draw_filled_circle(gui->renderer, center.x, center.y, r, col, CIRCLE_SEGMENTS);
+
+        // Draw label
+        SDL_Texture* label = gui->group_texts[node->age_group];
+        float lw = 0.f, lh = 0.f;
+        SDL_GetTextureSize(label, &lw, &lh);
+
+        float target_h = r * 1.2f;
+        float scale = target_h / lh;
+        float dw = lw * scale;
+        float dh = lh * scale;
+
+        // Skip if circle is smaller than label
+        if (dh >= 4.f && dw < r * 2.f)
+        {
+            sdl_draw_outlined_text_texture(gui->renderer, label, center.x - dw * 0.5f, center.y - dh * 0.5f, dw, dh);
+        }
     }
 
 
