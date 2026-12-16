@@ -119,7 +119,7 @@ void simulation_menu(gui_t *gui)
     const struct nk_input *in = &ctx->input;
     struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
     struct nk_rect total_space = nk_window_get_content_region(ctx);
-
+    nk_bool context_press = nk_false;
 
     if (gui->model_params == NULL || gui->model_params->snapshot.node_count == 0)
     {
@@ -201,11 +201,13 @@ void simulation_menu(gui_t *gui)
             {
                 menu->zoom_radius_effect = !menu->zoom_radius_effect;
                 menu->should_rebuild_texture = nk_true;
+                context_press = nk_true;
             }
             if (nk_contextual_item_symbol_label(ctx, menu->show_text ? NK_SYMBOL_X : NK_SYMBOL_NONE, "Show Node Group Label", NK_TEXT_RIGHT))
             {
                 menu->show_text = !menu->show_text;
                 menu->should_rebuild_texture = nk_true;
+                context_press = nk_true;
             }
             nk_contextual_end(ctx);
         }
@@ -213,7 +215,7 @@ void simulation_menu(gui_t *gui)
     nk_layout_space_end(ctx);
 
 
-    if (nk_input_is_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, total_space, 1))
+    if (nk_input_is_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, total_space, 1) && !context_press)
     {
         if (menu->press_pos.x == -1 && menu->press_pos.y == -1)
             menu->press_pos = ctx->input.mouse.pos;
