@@ -153,9 +153,9 @@ static void gui_draw(gui_t *gui)
     }
     nk_end(ctx);
 
-    if (nk_begin(ctx, "Statistics", nk_rect(950, 560, 300, 215), NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
+    if (nk_begin(ctx, "Inspector", nk_rect(950, 560, 300, 215), NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE)) {
-        statistics_menu(gui);
+        inspector_menu(gui);
     }
     nk_end(ctx);
 

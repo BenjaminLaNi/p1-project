@@ -53,6 +53,9 @@ void initialize_simulation_state()
     {
         menu->node_count = 0;
         menu->pan = nk_vec2(0.f, 0.f);
+        menu->press_pos = nk_vec2(-1, -1);
+        menu->selected_id = -1;
+        menu->selection_kind = SELECTION_NONE;
         menu->is_panning = nk_false;
         menu->zoom = 1.0f;
         menu->node_radius = 12.f;
@@ -163,6 +166,34 @@ void simulation_menu(gui_t *gui)
         }
             struct nk_image img = nk_image_ptr(menu->tex);
         nk_draw_image(canvas, total_space, &img, nk_rgb(255, 255, 255));
+        if (menu->selected_id != -1 && menu->selection_kind != SELECTION_NONE)
+        {
+            if (menu->selection_kind == SELECTION_NODE)
+            {
+                struct nk_vec2 center = world_to_tex(menu->node_positions[menu->selected_id], menu);
+                center.x /= TEXTURE_SCALE;
+                center.y /= TEXTURE_SCALE;
+                center = nk_vec2_add(center, total_space);
+                float r = menu->node_radius;
+                if (menu->zoom_radius_effect)
+                    r *= menu->zoom;
+                nk_stroke_circle(canvas, nk_rect(center.x - r, center.y -r , r * 2.f, r * 2.f), 2.f, nk_rgb(255, 255, 255));
+            }
+            else if (menu->selection_kind == SELECTION_EDGE)
+            {
+                edge_t* edge = &gui->model_params->snapshot.edge_array[menu->selected_id];
+
+                struct nk_vec2 a = world_to_tex(menu->node_positions[edge->node_a->id], menu);
+                a.x /= TEXTURE_SCALE;
+                a.y /= TEXTURE_SCALE;
+                a = nk_vec2_add(a, total_space);
+                struct nk_vec2 b = world_to_tex(menu->node_positions[edge->node_b->id], menu);
+                b.x /= TEXTURE_SCALE;
+                b.y /= TEXTURE_SCALE;
+                b = nk_vec2_add(b, total_space);
+                nk_stroke_line(canvas, a.x, a.y, b.x, b.y, 2.f, nk_rgb(255, 255, 255));
+            }
+        }
 
         if (nk_contextual_begin(ctx, 0, nk_vec2(200, 220), nk_window_get_bounds(ctx))) {
             nk_layout_row_dynamic(ctx, 25, 1);
@@ -181,11 +212,20 @@ void simulation_menu(gui_t *gui)
 
 
     if (nk_input_is_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, total_space, 1))
-        menu->is_panning = 1;
+    {
+        if (menu->press_pos.x == -1 && menu->press_pos.y == -1)
+            menu->press_pos = ctx->input.mouse.pos;
+    }
+    if (menu->press_pos.x != -1 || menu->press_pos.y != -1)
+    {
+        if (!menu->is_panning && (fabsf(menu->press_pos.x - ctx->input.mouse.pos.x) >= DRAG_THRESHOLD || fabsf(menu->press_pos.y - ctx->input.mouse.pos.y) >= DRAG_THRESHOLD))
+            menu->is_panning = 1;
+    }
     if (menu->is_panning)
     {
         if (!nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
         {
+            menu->press_pos = nk_vec2(-1, -1);
             menu->is_panning = 0;
         }
         else
@@ -202,6 +242,27 @@ void simulation_menu(gui_t *gui)
                 (top - PAN_PADDING) * menu->zoom - total_space.h,
                 (bottom + PAN_PADDING) * menu->zoom);
             menu->should_rebuild_texture = nk_true;
+        }
+    }
+    else if (menu->press_pos.x != -1 && menu->press_pos.y != -1 )
+    {
+        if (!nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
+        {
+            // Select
+            struct nk_vec2 local = nk_vec2_sub(menu->press_pos, total_space);
+            struct nk_vec2 world = nk_vec2(
+                (local.x + menu->pan.x) / menu->zoom,
+                (local.y + menu->pan.y) / menu->zoom);
+            float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
+            float radius = menu->zoom_radius_effect ? menu->node_radius : menu->node_radius / menu->zoom;
+
+            int id;
+            selection_kind_e kind = get_selection(gui, world, radius, thickness, menu->node_positions, gui->model_params->snapshot.node_count, &id);
+            menu->selected_id = id;
+            menu->selection_kind = kind;
+
+            menu->press_pos = nk_vec2(-1, -1);
+            menu->is_panning = 0;
         }
     }
     float zoom_factor = 1.0f;
@@ -418,8 +479,9 @@ void parameters_menu(gui_t *gui)
     }
 }
 
-void statistics_menu(struct gui *gui) {
+void inspector_menu(struct gui *gui) {
     struct nk_context *ctx = gui->ctx;
+    graph_menu_t* menu = &simulation_menu_state;
     struct nk_rect total_space = nk_window_get_content_region(ctx);
     if (gui->model_params == NULL || gui->model_params->snapshot.node_count == 0)
     {
@@ -428,38 +490,67 @@ void statistics_menu(struct gui *gui) {
         return;
     }
     const model_stats_t stats = gui->model_params->snapshot.model_stats;
-    nk_style_push_font(ctx, &gui->larger_font->handle);
-    nk_layout_row_template_begin(ctx, 22);
-    nk_layout_row_template_push_dynamic(ctx);
-    nk_layout_row_template_push_dynamic(ctx);
-    nk_layout_row_template_push_dynamic(ctx);
-    nk_layout_row_template_end(ctx);
-
-    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Susceptible], "%d", stats.susceptible_count);
-    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Infected], "%d", stats.infected_count);
-    nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Recovered], "%d", stats.recovered_count);
-
-    nk_style_pop_font(ctx);
-
-    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Susceptible]);
-    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Infected]);
-    nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Recovered]);
-    nk_layout_row_dynamic(ctx, 16, 2);
-
-    nk_labelf(ctx, NK_TEXT_LEFT, "Nodes: %u", gui->model_params->snapshot.node_count);
-    nk_labelf(ctx, NK_TEXT_LEFT, "Edges: %u", gui->model_params->snapshot.edge_count);
-
-    nk_layout_row_dynamic(ctx, 16, 1);
-    float actual_infection = (float)stats.transmission_successes/(float)stats.transmission_attempts * 100.f;
-    if (stats.transmission_attempts == 0)
-        actual_infection = 0.f;
-    float average_infected_ticks = (float)stats.total_elapsed_infected_time/(float)(gui->model_params->snapshot.node_count - stats.susceptible_count);
-    nk_labelf(ctx, NK_TEXT_LEFT, "Real inf. rate: %.2f%%", actual_infection);
-    nk_labelf(ctx, NK_TEXT_LEFT, "Avg. inf. dur.: %.2f ticks", average_infected_ticks);
-    if (gui->playback.finished && gui->playback.frontier_tick >= 0)
+    switch (menu->selection_kind)
     {
-        nk_labelf(ctx, NK_TEXT_CENTERED, "Eradicated at Tick %d", gui->playback.frontier_tick);
+    case SELECTION_NODE:
+        node_t* node = &gui->model_params->snapshot.node_array[menu->selected_id];
+        nk_layout_row_dynamic(ctx, 22, 1);
+        nk_labelf_colored(ctx, NK_TEXT_LEFT, nk_rgb(255, 255, 255), "Selected Node %d", menu->selected_id);
+
+        compartment_e compartment = node->compartment;
+        age_group_e age_group = node->age_group;
+        nk_layout_row_dynamic(ctx, 16, 1);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Node ID: %d", menu->selected_id);
+        nk_labelf_colored(ctx, NK_TEXT_LEFT, menu->node_colors[compartment], "Compartment: %s", compartment_names[compartment]);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Age Group: %s", age_group_names[age_group]);
+
+        float recovery_prob = (float)CalculateRecoveryProbability(gui->model_params, node) / PROBABILITY_FACTOR;
+        int degree = node->edge_count;
+        nk_layout_row_dynamic(ctx, 16, 2);
+        if (node->compartment == Infected)
+            nk_labelf(ctx, NK_TEXT_LEFT, "Recovery Prob.: %.3f", recovery_prob);
+        else
+            nk_labelf(ctx, NK_TEXT_LEFT, "Recovery Prob.: n/a");
+        nk_labelf(ctx, NK_TEXT_RIGHT, "Degree: %d", degree);
+        break;
+    case SELECTION_EDGE:
+        break;
+    default:
+        nk_style_push_font(ctx, &gui->larger_font->handle);
+        nk_layout_row_template_begin(ctx, 22);
+        nk_layout_row_template_push_dynamic(ctx);
+        nk_layout_row_template_push_dynamic(ctx);
+        nk_layout_row_template_push_dynamic(ctx);
+        nk_layout_row_template_end(ctx);
+
+        nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Susceptible], "%d", stats.susceptible_count);
+        nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Infected], "%d", stats.infected_count);
+        nk_labelf_colored(ctx, NK_TEXT_CENTERED, simulation_menu_state.node_colors[Recovered], "%d", stats.recovered_count);
+
+        nk_style_pop_font(ctx);
+
+        nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Susceptible]);
+        nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Infected]);
+        nk_labelf(ctx, NK_TEXT_CENTERED, "%s", compartment_names[Recovered]);
+        nk_layout_row_dynamic(ctx, 16, 2);
+
+        nk_labelf(ctx, NK_TEXT_LEFT, "Nodes: %u", gui->model_params->snapshot.node_count);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Edges: %u", gui->model_params->snapshot.edge_count);
+
+        nk_layout_row_dynamic(ctx, 16, 1);
+        float actual_infection = (float)stats.transmission_successes/(float)stats.transmission_attempts * 100.f;
+        if (stats.transmission_attempts == 0)
+            actual_infection = 0.f;
+        float average_infected_ticks = (float)stats.total_elapsed_infected_time/(float)(gui->model_params->snapshot.node_count - stats.susceptible_count);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Real inf. rate: %.2f%%", actual_infection);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Avg. inf. dur.: %.2f ticks", average_infected_ticks);
+        if (gui->playback.finished && gui->playback.frontier_tick >= 0)
+        {
+            nk_labelf(ctx, NK_TEXT_CENTERED, "Eradicated at Tick %d", gui->playback.frontier_tick);
+        }
+        break;
     }
+
 }
 
 
@@ -484,6 +575,51 @@ struct nk_vec2 world_to_tex(struct nk_vec2 world, const graph_menu_t* menu)
 {
     return nk_vec2((world.x * menu->zoom - menu->pan.x) * TEXTURE_SCALE,
     (world.y * menu->zoom - menu->pan.y) * TEXTURE_SCALE);
+}
+
+selection_kind_e get_selection(gui_t* gui, struct nk_vec2 pos, float radius, float thickness, struct nk_vec2* node_positions, size_t size, int* p_id)
+{
+    graph_menu_t* menu = &simulation_menu_state;
+    float closest = 0.f;
+    int closest_id = -1;
+    for (int i = 0; i < size; i++)
+    {
+        struct nk_vec2 d = nk_vec2_sub(pos, node_positions[i]);
+        float d2 = nk_vec2_len_sqr(d);
+        if (d2 < closest || closest_id == -1)
+        {
+            closest = d2;
+            closest_id = i;
+        }
+    }
+    if (closest <= radius * radius)
+    {
+        *p_id = closest_id;
+        return SELECTION_NODE;
+    }
+    for (int i = 0; i < gui->model_params->snapshot.edge_count; i++)
+    {
+        edge_t* edge = &gui->model_params->snapshot.edge_array[i];
+        struct nk_vec2 a = node_positions[edge->node_a->id];
+        struct nk_vec2 b = node_positions[edge->node_b->id];
+        struct nk_vec2 ab = nk_vec2_sub(b, a);
+        struct nk_vec2 ap = nk_vec2_sub(pos, a);
+        float ab2 = nk_vec2_len_sqr(ab);
+        float t = 0.f;
+        if (ab2 > 1e-8f)
+            t = clamp((ap.x * ab.x + ap.y * ab.y)/ab2, 0.f, 1.f);
+        struct nk_vec2 c = nk_vec2_add(a, nk_vec2_muls(ab, t));
+        float d2 = nk_vec2_len_sqr(nk_vec2_sub(pos, c));
+        float edge_radius = max(6.f, thickness * 0.5f) / menu->zoom;
+
+        if (d2 <= edge_radius * edge_radius)
+        {
+            *p_id = i;
+            return SELECTION_EDGE;
+        }
+    }
+    *p_id = -1;
+    return SELECTION_NONE;
 }
 
 SDL_FColor nk_color_to_sdl(const struct nk_color from)
@@ -583,6 +719,11 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
     SDL_SetRenderDrawColor(gui->renderer, 30, 30, 36, 255);
     SDL_RenderClear(gui->renderer);
     int tick = gui->model_params->snapshot.current_tick;
+    float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
+    float radius = menu->node_radius;
+    if (menu->zoom_radius_effect)
+        radius *= menu->zoom;
+    radius *= TEXTURE_SCALE;
 
     // Edges
     for (int i = 0; i < gui->model_params->snapshot.edge_count; i++)
@@ -590,7 +731,6 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
         edge_t* edge = &gui->model_params->snapshot.edge_array[i];
         struct nk_vec2 start = world_to_tex(menu->node_positions[edge->node_a->id], menu);
         struct nk_vec2 end = world_to_tex(menu->node_positions[edge->node_b->id], menu);
-        float thickness = (menu->zoom_radius_effect ? max(1.0f, menu->zoom) : 1.0f) * TEXTURE_SCALE;
         node_t* _node;
         SDL_FColor color = edge->successful_transmission == tick-1 ? nk_color_to_sdl(menu->edge_transmission_color) :
             edge->node_a->compartment + edge->node_b->compartment == 1 ?
@@ -605,14 +745,10 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
     {
         node_t* node = &gui->model_params->snapshot.node_array[i];
         struct nk_vec2 center = world_to_tex(menu->node_positions[node->id], menu);
-        float r = menu->node_radius;
-        if (menu->zoom_radius_effect)
-            r *= menu->zoom;
-        r *= TEXTURE_SCALE;
         SDL_FColor col = nk_color_to_sdl(menu->node_colors[node->compartment]);
         if (tick > 1 && (((node->last_infected_tick + 1) == tick) || ((node->last_recovered_tick + 1) == tick) ))
             col = sdl_color_lerp(col, (SDL_FColor){.r = 1, .g = 1, .b = 1, .a = 1}, 0.5f);
-        sdl_draw_filled_circle(gui->renderer, center.x, center.y, r, col, CIRCLE_SEGMENTS);
+        sdl_draw_filled_circle(gui->renderer, center.x, center.y, radius, col, CIRCLE_SEGMENTS);
 
         if (menu->show_text)
         {
@@ -621,13 +757,13 @@ void build_simulation_texture(gui_t* gui, struct nk_rect total_space)
             float lw = 0.f, lh = 0.f;
             SDL_GetTextureSize(label, &lw, &lh);
 
-            float target_h = r * 1.2f;
+            float target_h = radius * 1.2f;
             float scale = target_h / lh;
             float dw = lw * scale;
             float dh = lh * scale;
 
             // Skip if circle is smaller than label
-            if (dh >= 4.f && dw < r * 2.f)
+            if (dh >= 4.f && dw < radius * 2.f)
             {
                 sdl_draw_outlined_text_texture(gui->renderer, label, center.x - dw * 0.5f, center.y - dh * 0.5f, dw, dh);
             }
