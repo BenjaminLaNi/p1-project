@@ -53,7 +53,7 @@ static TTF_Font* open_ui_font(float ptsize)
 
 
 #define WINDOW_WIDTH 1275
-#define WINDOW_HEIGHT 800
+#define WINDOW_HEIGHT 900
 #define WINDOW_TITLE "Epidemic Model"
 #define LABEL_OUTLINE 1
 
@@ -137,7 +137,7 @@ static void gui_draw(gui_t *gui)
 {
     struct nk_context *ctx = gui->ctx;
 
-    if (nk_begin(ctx, "Simulation", nk_rect(25, 25, 915, 625),
+    if (nk_begin(ctx, "Simulation", nk_rect(25, 25, 915, 725),
                  NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE | NK_WINDOW_NO_SCROLLBAR))
     {
@@ -145,7 +145,7 @@ static void gui_draw(gui_t *gui)
     }
     nk_end(ctx);
 
-    if (nk_begin(ctx, "Configuration", nk_rect(950, 25, 300, 525),
+    if (nk_begin(ctx, "Configuration", nk_rect(950, 25, 300, 555),
                  NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE))
     {
@@ -153,13 +153,13 @@ static void gui_draw(gui_t *gui)
     }
     nk_end(ctx);
 
-    if (nk_begin(ctx, "Inspector", nk_rect(950, 560, 300, 215), NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
+    if (nk_begin(ctx, "Inspector", nk_rect(950, 590, 300, 285), NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE)) {
         inspector_menu(gui);
     }
     nk_end(ctx);
 
-    if (nk_begin(ctx, "Simulation Controls", nk_rect(25, 660, 915, 115),NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
+    if (nk_begin(ctx, "Simulation Controls", nk_rect(25, 760, 915, 115),NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_SCALABLE |
                  NK_WINDOW_MINIMIZABLE | NK_WINDOW_TITLE))
     {
         controls_menu(gui);

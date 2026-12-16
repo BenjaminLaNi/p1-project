@@ -7,6 +7,8 @@
 #include "random.h"
 #include <stddef.h>
 #define PROBABILITY_FACTOR 1000
+#define MAX_DISTANCE_EFFECT 3.0
+#define MAX_DISTANCE_POSSIBLE_TRANSMISSION 200
 
 #define COMPARTMENT_AMOUNT 3
 #define AGE_GROUP_AMOUNT 4
@@ -43,6 +45,7 @@ typedef struct {
     node_t* node_a;
     node_t* node_b;
     int successful_transmission;
+    unsigned int distance;
     unsigned int id;
     unsigned int start_tick;
 } edge_t;
@@ -51,6 +54,7 @@ typedef struct {
     float transmission_multiplier;
     float recovery_multiplier;
     float edge_multiplier;
+    float distance_multiplier;
 } age_group_multipliers_t;
 
 
@@ -71,6 +75,7 @@ typedef struct {
     unsigned int population_count;
     unsigned int start_simulation_seed;
     unsigned int transmission_probability;
+    float distance_effect;
     unsigned int recovery_probability;
     unsigned int min_ticks_infected;
     unsigned int initial_edge_probability;
@@ -78,6 +83,8 @@ typedef struct {
     unsigned int edge_loss_probability;
     unsigned int min_edges;
     unsigned int max_edges;
+    unsigned int min_distance;
+    unsigned int max_distance;
     unsigned int patient_zero_count;
 } model_config_t;
 
@@ -103,7 +110,7 @@ typedef struct {
 
 model_parameters_t GenerateParameters(model_config_t config);
 node_t CreateNode(model_parameters_t* parameters, unsigned int id, age_group_e age_group);
-edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b);
+edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b, unsigned int distance_cm);
 int AddEdge(model_parameters_t* parameters, edge_t edge);
 int RemoveEdge(model_parameters_t* parameters, edge_t* edge);
 int RemoveReferenceEdge(node_t* node, int edge_index);
@@ -119,7 +126,7 @@ int RandomInt(model_parameters_t* parameters, int min, int max);
 unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, edge_t* edge, node_t** susceptible_node);
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node);
 unsigned int CalculateEdgeProbability(model_parameters_t* parameters, node_t* node);
-int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b);
+int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b, unsigned int distance_cm);
 
 void EdgeTick(model_parameters_t* parameters, edge_t* edge);
 void NodeTick(model_parameters_t* parameters, node_t* node);

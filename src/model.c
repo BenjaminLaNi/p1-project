@@ -50,7 +50,7 @@ model_parameters_t GenerateParameters(model_config_t config) {
     return parameters;
 }
 
-node_t CreateNode(model_parameters_t* parameters, unsigned int id,age_group_e age_group) {
+node_t CreateNode(model_parameters_t* parameters, unsigned int id, age_group_e age_group) {
     node_t node;
     node.id = id;
     node.last_infected_tick = -1;
@@ -64,12 +64,13 @@ node_t CreateNode(model_parameters_t* parameters, unsigned int id,age_group_e ag
     return node;
 }
 
-edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b) {
+edge_t CreateEdge(model_parameters_t* parameters, unsigned int id, node_t* node_a, node_t* node_b, unsigned int distance_cm) {
     edge_t edge;
     edge.id = id;
     edge.node_a = node_a;
     edge.node_b = node_b;
     edge.start_tick = parameters->snapshot.current_tick;
+    edge.distance = distance_cm;
     edge.successful_transmission = -2;
     return edge;
 }
@@ -212,7 +213,8 @@ unsigned int CalculateTransmissionProbability(model_parameters_t* parameters, ed
     }
 
     float age_multiplier = parameters->config.age_group_multipliers[(*susceptible_node)->age_group].transmission_multiplier;
-    return (unsigned int)((float)parameters->config.transmission_probability *age_multiplier);
+    float distance_multiplier = (1.f - (parameters->config.distance_effect/MAX_DISTANCE_EFFECT)) + parameters->config.distance_effect/MAX_DISTANCE_EFFECT * ((float)MAX_DISTANCE_POSSIBLE_TRANSMISSION/2.f / (float)edge->distance)/MAX_DISTANCE_EFFECT;
+    return (unsigned int)((float)parameters->config.transmission_probability * age_multiplier * distance_multiplier);
 }
 
 unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t* node) {
@@ -229,14 +231,14 @@ unsigned int CalculateRecoveryProbability(model_parameters_t* parameters, node_t
     return (unsigned int)((float)parameters->config.recovery_probability * time_multiplier * age_multiplier);
 }
 
-int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b) {
+int AttemptEdge(model_parameters_t* parameters, node_t* node_a, node_t* node_b, unsigned int distance_cm) {
     if (node_a->edge_count >= parameters->config.max_edges || node_b->edge_count <= parameters->config.max_edges)
         return -1;
     int rng = RandomProbability(parameters);
     if (rng < parameters->config.edge_gain_probability)
     {
         int id = parameters->snapshot.all_edge_count++;
-        AddEdge(parameters, CreateEdge(parameters, id, node_a, node_b));
+        AddEdge(parameters, CreateEdge(parameters, id, node_a, node_b, distance_cm));
         return id;
     }
     return -1;
@@ -408,7 +410,13 @@ void InitializeModel(model_parameters_t* parameters) {
             continue;
         if (EdgeExists(parameters, node_a, node_b))
             continue;
-        AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node_a, node_b));
+        int dist = parameters->config.max_distance;
+        float a_mult = parameters->config.age_group_multipliers[node_a->age_group].distance_multiplier;
+        float b_mult = parameters->config.age_group_multipliers[node_b->age_group].distance_multiplier;
+        float mult = (a_mult + b_mult)/2.f;
+        int delta = parameters->config.max_distance - parameters->config.min_distance;
+        dist -= RandomInt(parameters,  0, max(1, delta/mult)) * mult;
+        AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node_a, node_b, dist));
     }
 
     // Guarantee Minimum Edges
@@ -426,7 +434,13 @@ void InitializeModel(model_parameters_t* parameters) {
                 continue;
             if (EdgeExists(parameters, node, other))
                 continue;
-            AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node, other));
+            int dist = parameters->config.max_distance;
+            float a_mult = parameters->config.age_group_multipliers[node->age_group].distance_multiplier;
+            float b_mult = parameters->config.age_group_multipliers[other->age_group].distance_multiplier;
+            float mult = (a_mult + b_mult)/2.f;
+            int delta = parameters->config.max_distance - parameters->config.min_distance;
+            dist -= RandomInt(parameters,  0, max(1, delta/mult)) * mult;
+            AddEdge(parameters, CreateEdge(parameters, parameters->snapshot.all_edge_count, node, other, dist));
         }
     }
     free(target_degree);
@@ -509,7 +523,8 @@ int CopySnapshot(const model_snapshot_t* src, model_snapshot_t* dest)
                 .node_b = &dest->node_array[edge->node_b->id],
                 .id = edge->id,
                 .start_tick = edge->start_tick,
-                .successful_transmission = edge->successful_transmission
+                .successful_transmission = edge->successful_transmission,
+                .distance = edge->distance
             };
             dest->edge_array[i] = de;
         }

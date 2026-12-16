@@ -28,10 +28,10 @@ static void initialize_parameters_state(void)
     if (menu->initialized) {
         return;
     }
-    menu->config.age_group_multipliers [Child] = (age_group_multipliers_t){.transmission_multiplier = 1.25f, .recovery_multiplier = 1.5f,.edge_multiplier = 1.5f};
-    menu->config.age_group_multipliers [Young] = (age_group_multipliers_t){.transmission_multiplier = 1.15f, .recovery_multiplier = 1.25f,.edge_multiplier = 1.25f};
-    menu->config.age_group_multipliers [Adult] = (age_group_multipliers_t){.transmission_multiplier = 1.f, .recovery_multiplier = 1.f,.edge_multiplier = 1.f};
-    menu->config.age_group_multipliers [Senior] = (age_group_multipliers_t){.transmission_multiplier = 0.85f, .recovery_multiplier = 0.5f,.edge_multiplier = 0.5f};
+    menu->config.age_group_multipliers [Child] = (age_group_multipliers_t){.transmission_multiplier = 1.25f, .recovery_multiplier = 1.5f,.edge_multiplier = 1.5f,.distance_multiplier = 1.5f};
+    menu->config.age_group_multipliers [Young] = (age_group_multipliers_t){.transmission_multiplier = 1.15f, .recovery_multiplier = 1.25f,.edge_multiplier = 1.25f,.distance_multiplier = 1.2f};
+    menu->config.age_group_multipliers [Adult] = (age_group_multipliers_t){.transmission_multiplier = 1.f, .recovery_multiplier = 1.f,.edge_multiplier = 1.f,.distance_multiplier = 1.0f};
+    menu->config.age_group_multipliers [Senior] = (age_group_multipliers_t){.transmission_multiplier = 0.85f, .recovery_multiplier = 0.5f,.edge_multiplier = 0.5f,.distance_multiplier = 0.8f};
     menu->config.population_count = 50;
     menu->config.start_simulation_seed = 0;
     menu->config.transmission_probability = 100;
@@ -42,6 +42,9 @@ static void initialize_parameters_state(void)
     menu->config.edge_loss_probability = 100;
     menu->config.min_edges = 5;
     menu->config.max_edges = 10;
+    menu->config.min_distance = 5;
+    menu->config.max_distance = 200;
+    menu->config.distance_effect = 1.f;
     menu->config.patient_zero_count = 3;
     menu->initialized = 1;
 }
@@ -405,9 +408,10 @@ void parameters_menu(gui_t *gui)
         gui->multiplier_popup = !gui->multiplier_popup;
     }
     if (gui->multiplier_popup) {
-        if (nk_popup_begin(ctx, NK_POPUP_STATIC, "Age Groups", NK_WINDOW_CLOSABLE, nk_rect(-600, 60,  800, 180))) {
+        if (nk_popup_begin(ctx, NK_POPUP_STATIC, "Age Groups", NK_WINDOW_CLOSABLE, nk_rect(-800, 60,  1000, 180))) {
             nk_layout_row_template_begin(ctx, 20);
             nk_layout_row_template_push_static(ctx,  75);
+            nk_layout_row_template_push_dynamic(ctx);
             nk_layout_row_template_push_dynamic(ctx);
             nk_layout_row_template_push_dynamic(ctx);
             nk_layout_row_template_push_dynamic(ctx);
@@ -417,21 +421,25 @@ void parameters_menu(gui_t *gui)
             config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Child].transmission_multiplier, 0.f, 3.f, 0.01f);
             config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Child].recovery_multiplier, 0.f, 3.f, 0.01f);
             config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Child].edge_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Distance mult.", &config->age_group_multipliers[Child].distance_multiplier, 0.f, 3.f, 0.01f);
 
             nk_label(ctx, age_group_names[Young], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
             config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Young].transmission_multiplier, 0.f, 3.f, 0.01f);
             config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Young].recovery_multiplier, 0.f, 3.f, 0.01f);
             config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Young].edge_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Distance mult.", &config->age_group_multipliers[Young].distance_multiplier, 0.f, 3.f, 0.01f);
 
             nk_label(ctx, age_group_names[Adult], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
             config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Adult].transmission_multiplier, 0.f, 3.f, 0.01f);
             config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Adult].recovery_multiplier, 0.f, 3.f, 0.01f);
             config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Adult].edge_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Distance mult.", &config->age_group_multipliers[Adult].distance_multiplier, 0.f, 3.f, 0.01f);
 
             nk_label(ctx, age_group_names[Senior], NK_TEXT_LEFT | NK_TEXT_ALIGN_BOTTOM);
             config_property_float(ctx, "Transmission mult.", &config->age_group_multipliers[Senior].transmission_multiplier, 0.f, 3.f, 0.01f);
             config_property_float(ctx, "Recovery mult.", &config->age_group_multipliers[Senior].recovery_multiplier, 0.f, 3.f, 0.01f);
             config_property_float(ctx, "Initial edge mult.", &config->age_group_multipliers[Senior].edge_multiplier, 0.f, 3.f, 0.01f);
+            config_property_float(ctx, "Distance mult.", &config->age_group_multipliers[Senior].distance_multiplier, 0.f, 3.f, 0.01f);
             nk_popup_end(ctx);
         }
         else
@@ -441,12 +449,13 @@ void parameters_menu(gui_t *gui)
     nk_label(ctx, "Disease", NK_TEXT_LEFT);
     config_probability(ctx, "Transmission", &config->transmission_probability);
     config_probability(ctx, "Recovery", &config->recovery_probability);
+    config_property_float(ctx, "Distance Effect", &config->distance_effect, 0.0f, MAX_DISTANCE_EFFECT, 0.01f);
     config_property(ctx, "Min infected ticks", &config->min_ticks_infected, 0, 500, 1);
 
     nk_label(ctx, "Network", NK_TEXT_LEFT);
-    config_probability(ctx, "Initial edges", &config->initial_edge_probability);
-    config_probability(ctx, "Edge gain", &config->edge_gain_probability);
-    config_probability(ctx, "Edge loss", &config->edge_loss_probability);
+    config_probability(ctx, "Initial edge probability", &config->initial_edge_probability);
+    config_property(ctx, "Min distance (cm)", &config->min_distance, 1, MAX_DISTANCE_POSSIBLE_TRANSMISSION - 1, 1);
+    config_property(ctx, "Max distance (cm)", &config->max_distance, 5, MAX_DISTANCE_POSSIBLE_TRANSMISSION, 1);
     config_property(ctx, "Min edges", &config->min_edges, 0, 40, 1);
     config_property(ctx, "Max edges", &config->max_edges, 1, 40, 1);
 
@@ -548,6 +557,7 @@ void inspector_menu(struct gui *gui) {
         nk_labelf(ctx, NK_TEXT_LEFT, "Edge ID: %d", edge->id);
         nk_labelf_colored(ctx, NK_TEXT_LEFT, menu->node_colors[a->compartment], "Node %d: %s (%s)", a->id, compartment_names[a->compartment], age_group_names[a->age_group]);
         nk_labelf_colored(ctx, NK_TEXT_LEFT, menu->node_colors[b->compartment], "Node %d: %s (%s)", b->id, compartment_names[b->compartment], age_group_names[b->age_group]);
+        nk_labelf(ctx, NK_TEXT_LEFT, "Distance: %d cm", edge->distance);
         node_t* sus;
         float trans_prob = (float)CalculateTransmissionProbability(gui->model_params, edge, &sus)/PROBABILITY_FACTOR;
         if (a->compartment + b->compartment == 1)
