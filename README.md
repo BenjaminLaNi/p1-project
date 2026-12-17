@@ -36,7 +36,7 @@ Built in C11 with [SDL3](https://github.com/libsdl-org/SDL), [SDL_ttf](https://g
 
 Clone **with submodules** so SDL3, SDL_ttf, and Nuklear are present:
 ```bash
-git clone --recurse-submodules <repo-url>
+git clone --recurse-submodules https://github.com/BenjaminLaNi/p1-project.git
 ```
 If submodules aren't installed run:
 ```bash
