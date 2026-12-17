@@ -54,7 +54,7 @@ static TTF_Font* open_ui_font(float ptsize)
 
 #define WINDOW_WIDTH 1275
 #define WINDOW_HEIGHT 900
-#define WINDOW_TITLE "Epidemic Model"
+#define WINDOW_TITLE "Panum"
 #define LABEL_OUTLINE 1
 
 static void gui_setup_font(gui_t *gui, float font_scale)
