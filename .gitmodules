@@ -1,0 +1,10 @@
+
+[submodule "external/SDL"]
+	path = external/SDL
+	url = https://github.com/libsdl-org/SDL.git
+[submodule "Nuklear_fork"]
+	path = external/Nuklear
+	url = https://github.com/BenjaminLaNi/Nuklear.git
+[submodule "external/SDL_ttf"]
+	path = external/SDL_ttf
+	url = https://github.com/libsdl-org/SDL_ttf.git

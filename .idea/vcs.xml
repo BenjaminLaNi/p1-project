@@ -4,5 +4,13 @@
     <mapping directory="" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/external/Nuklear" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/external/SDL" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/SDL_ttf" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/SDL_ttf/external/freetype" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/SDL_ttf/external/freetype/subprojects/dlg" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/SDL_ttf/external/harfbuzz" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/SDL_ttf/external/plutosvg" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/SDL_ttf/external/plutosvg/plutovg" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/SDL_ttf/external/plutovg" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/external/tracy" vcs="Git" />
   </component>
 </project>
